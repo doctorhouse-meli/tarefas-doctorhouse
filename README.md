@@ -12,7 +12,7 @@ Os sons escolhidos no painel são reproduzidos com o painel aberto. O som das no
 
 ## Conexão e sessão
 
-O app instalado mantém um token de sessão por até 12 horas, sem persistir a senha. Ao expirar, é necessário entrar novamente. Com uma atualização disponível, o painel oferece um botão e pede para salvar os formulários antes de recarregar.
+O app mantém a pessoa conectada com um token assinado (a senha nunca é guardada no aparelho) até ela tocar em Sair. As senhas ficam no banco com hash scrypt; senhas antigas em texto são convertidas automaticamente na inicialização. Com uma atualização disponível, o painel oferece um botão e pede para salvar os formulários antes de recarregar.
 
 Sem conexão, o app mostra uma tela de recuperação. Consultar e alterar tarefas exige internet; não há edição offline nem fila de alterações locais. O service worker guarda apenas a tela offline e os ícones, nunca respostas autenticadas ou dados de tarefas.
 

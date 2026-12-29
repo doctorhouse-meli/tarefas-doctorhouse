@@ -1,28 +1,52 @@
-# Layout de tarefas — setembro de 2026
+# Backups de layout
 
-Interface reorganizada com listas pessoais, busca, ordenação, agrupamento por prazo e navegação administrativa. Mantém as APIs, permissões e o esquema de banco existentes.
+## Redesenho de dezembro de 2026 (versão atual)
 
-## Voltar à versão anterior
+Mudanças desta versão:
+- Cabeçalho compacto com busca global (Ctrl+K), sino de conclusões, engrenagem e menu do usuário.
+- Lista de tarefas em linhas, adição rápida em texto livre e as visões Lista / Quadro / Agenda.
+- Painel do gestor com indicadores, filtro por pessoa, ações em lote e exportação CSV.
+- Navegação inferior no celular, modo escuro e uma única folha de estilos (`public/app.css`).
+- Tailwind compilado localmente em `public/vendor/tailwind.css`.
+- Senhas guardadas com hash scrypt.
 
-O código anterior está preservado na branch `backup/layout-original-20260913`, commit `cd82cf3f684658f5494840fa0e60f422473ed50e`.
+### Voltar à versão anterior
 
-Para restaurar somente a interface em uma branch de trabalho, sem apagar alterações posteriores do servidor:
+O código de antes deste redesenho está na branch `backup/layout-antes-redesign-20261229`, commit `26d251e`, que era a `main` naquele momento.
+
+**Opção 1 — reverter tudo (interface e servidor).** Faça isto numa branch de trabalho:
 
 ```sh
-git restore --source=backup/layout-original-20260913 -- public/index.html public/app.js public/styles.css
-git add public/index.html public/app.js public/styles.css
-git commit -m "Restore original task layout"
+git checkout -b voltar-layout-antigo
+git restore --source=backup/layout-antes-redesign-20261229 -- .
+git add -A
+git commit -m "Volta ao layout anterior ao redesenho"
 ```
 
-Publique esse commit na branch conectada ao Railway. Os arquivos `workspace.css` e `workspace.js` deixam de ser carregados pelo HTML antigo. Não é necessário restaurar o banco.
+Depois publique essa branch no Railway.
 
-Também foram guardados um ZIP e um Git bundle completos da versão original na pasta local `../backups/`, fora do diretório público. São backups do código, não dos dados do PostgreSQL.
+As senhas já convertidas para hash continuam no banco. O servidor antigo compara a senha em texto puro, então nesse caso cada pessoa precisaria receber uma senha nova pelo painel. Por isso, prefira a opção 2.
+
+**Opção 2 — reverter só a interface e manter a segurança nova:**
+
+```sh
+git restore --source=backup/layout-antes-redesign-20261229 -- public/
+git rm -r --cached public/app.css public/ui-shell.js public/vendor 2>/dev/null; rm -rf public/app.css public/ui-shell.js public/vendor
+git add -A public
+git commit -m "Volta a interface anterior ao redesenho"
+```
+
+A interface antiga continua funcionando com o servidor novo: o login, os tokens e as APIs são os mesmos. O banco de dados não precisa ser restaurado.
+
+## Layout de setembro de 2026
+
+O código anterior a esse layout está na branch `backup/layout-original-20260913`, commit `cd82cf3f684658f5494840fa0e60f422473ed50e`.
 
 ## Verificação
 
 ```sh
-npm run check
-node --test tests/workspace.test.js
+pnpm run check
+pnpm test
+node --test tests/*.test.mjs
+pnpm run build:css   # depois de usar classes novas do Tailwind no HTML/JS
 ```
-
-A validação visual local usa dados fictícios e não substitui uma verificação autenticada em produção.

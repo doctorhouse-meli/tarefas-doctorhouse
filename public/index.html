@@ -5,422 +5,443 @@
     <meta charset="UTF-8">
     <title>Doctor House • Tarefas</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#4059de">
+    <meta name="theme-color" content="#4059de" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0f1424" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="light dark">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="DH Tarefas">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
     <link rel="icon" type="image/png" href="/assets/icon-192.png">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="/styles.css?v=20261012-2">
-  <link rel="stylesheet" href="/workspace.css?v=20261012-2">
-    <link rel="stylesheet" href="/pwa.css?v=20261012-2">
-    <link rel="stylesheet" href="/mobile.css?v=20261012-2">
+    <script>try{const t=localStorage.getItem('dhTheme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch{}</script>
+    <link rel="stylesheet" href="/vendor/tailwind.css?v=20261229-1">
+    <link rel="stylesheet" href="/app.css?v=20261229-1">
   </head>
-  <body class="app-body bg-slate-100 text-slate-900">
+  <body class="app-body" data-view="loading">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+        <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+        <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+        <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+        <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+        <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="11" rx="1.5"/></symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></symbol>
+        <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+        <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+        <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+        <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+        <symbol id="i-tasks" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 3 3 5-6"/></symbol>
+      </defs>
+    </svg>
+
     <div id="connectionNotice" role="status" hidden>Sem conexão. Suas alterações ainda não foram enviadas. Reconecte-se antes de salvar.</div>
-    <details class="pwa-settings"><summary>App e notificações</summary><section class="pwa-tools" aria-label="Aplicativo e notificações">
-      <p id="pwaStatus" role="status"></p>
-      <button id="pwaInstallButton" type="button" hidden class="btn-secondary">Instalar app</button>
-      <button id="pwaPushButton" type="button" class="btn-primary" hidden>Ativar notificações</button>
-      <button id="pwaTestPush" type="button" class="btn-secondary" hidden>Testar notificação</button>
-      <button id="pwaStopPush" type="button" class="text-button" hidden>Desativar avisos</button>
-      <button id="pwaUpdate" type="button" class="btn-primary" hidden>Atualizar app</button>
-    </section>
+
+    <details class="pwa-settings">
+      <summary class="icon-btn" aria-label="App e notificações" title="App e notificações"><svg class="i"><use href="#i-gear"/></svg></summary>
+      <section class="pwa-tools dropdown" aria-label="Aplicativo e notificações">
+        <p class="dropdown-title">App e notificações</p>
+        <p id="pwaStatus" role="status"></p>
+        <button id="pwaInstallButton" type="button" hidden class="btn-secondary">Instalar app</button>
+        <button id="pwaPushButton" type="button" class="btn-primary" hidden>Ativar notificações</button>
+        <button id="pwaTestPush" type="button" class="btn-secondary" hidden>Testar notificação</button>
+        <button id="pwaStopPush" type="button" class="text-button" hidden>Desativar avisos</button>
+        <button id="pwaUpdate" type="button" class="btn-primary" hidden>Atualizar app</button>
+      </section>
     </details>
+
     <section id="pwaInstallHelp" class="pwa-install-help" hidden aria-label="Como instalar">
       <h2>Doctor House no celular</h2>
       <ol><li>Abra este endereço no Safari do iPhone.</li><li>Toque em Compartilhar e em <strong>Adicionar à Tela de Início</strong>. Se necessário, abra Mais para encontrar essa opção.</li><li>Mantenha <strong>Abrir como App</strong> ativado, se aparecer, e confirme em Adicionar.</li><li>Abra pelo novo ícone, entre na sua conta e toque em <strong>Ativar notificações</strong>.</li></ol>
       <p>No Android ou computador, use Instalar app no menu do navegador. As notificações no iPhone exigem iOS 16.4 ou posterior. O iOS controla o som com o app fechado. Para consultar e alterar tarefas, conecte-se à internet.</p>
       <button id="pwaCloseHelp" type="button" class="btn-secondary">Entendi</button>
     </section>
-    <main id="app" class="min-h-screen">
-      <section id="authLoadingView" class="flex min-h-screen items-center justify-center p-4">
-        <div class="rounded-lg bg-white p-6 text-center shadow-sm ring-1 ring-slate-200">
-          <div class="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-slate-900"></div>
-          <p class="mt-4 text-sm font-medium text-slate-600">Carregando sua sessao...</p>
+
+    <main id="app">
+      <section id="authLoadingView" class="loading-view" aria-label="Carregando sua sessão">
+        <div class="skeleton-header"><span class="skeleton sk-logo"></span><span class="skeleton sk-search"></span><span class="skeleton sk-avatar"></span></div>
+        <div class="skeleton-body">
+          <div class="skeleton-side"><span class="skeleton sk-btn"></span><span class="skeleton sk-line"></span><span class="skeleton sk-line"></span><span class="skeleton sk-line"></span><span class="skeleton sk-line"></span></div>
+          <div class="skeleton-main"><span class="skeleton sk-title"></span><span class="skeleton sk-input"></span><span class="skeleton sk-row"></span><span class="skeleton sk-row"></span><span class="skeleton sk-row"></span></div>
         </div>
+        <p class="sr-only">Carregando sua sessão…</p>
       </section>
 
-      <section id="loginView" class="hidden min-h-screen items-center justify-center p-4">
-        <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-sm ring-1 ring-slate-200">
-          <img class="login-logo" src="/assets/doctor-house-logo.png" alt="Doctor House"><p class="eyebrow">SEU DIA, MAIS ORGANIZADO</p><h1 class="text-2xl font-semibold">Bem-vindo de volta</h1>
-          <p class="mt-1 text-sm text-slate-500">Entre com seu e-mail corporativo.</p>
-          <form id="loginForm" class="mt-6 space-y-4">
-            <label class="block">
-              <span class="text-sm font-medium">E-mail</span>
-              <input id="loginEmail" type="email" required autocomplete="username" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900">
+      <section id="loginView" class="login-view hidden">
+        <div class="login-settings-slot" id="loginSettingsSlot"></div>
+        <div class="login-card">
+          <img class="login-logo" src="/assets/doctor-house-logo.png" alt="Doctor House">
+          <h1>Bem-vindo de volta</h1>
+          <p class="login-subtitle">Entre com seu e-mail corporativo para ver suas tarefas.</p>
+          <form id="loginForm" class="login-form">
+            <label class="field-label">E-mail
+              <input id="loginEmail" type="email" required autocomplete="username" class="input" placeholder="voce@empresa.com">
             </label>
-            <label class="block">
-              <span class="text-sm font-medium">Senha</span>
-              <input id="loginPassword" type="password" required autocomplete="current-password" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900">
+            <label class="field-label">Senha
+              <input id="loginPassword" type="password" required autocomplete="current-password" class="input" placeholder="Sua senha">
             </label>
-            <p class="text-xs text-slate-500">No app instalado, você continua conectado até tocar em Sair.</p>
-            <button class="w-full rounded-md bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700" type="submit">Entrar</button>
-            <p id="loginError" class="hidden rounded-md bg-red-50 p-3 text-sm text-red-700"></p>
+            <button class="btn-primary btn-lg" type="submit">Entrar</button>
+            <p id="loginError" class="form-error hidden" role="alert"></p>
+            <p class="login-hint">No app instalado, você continua conectado até tocar em Sair.</p>
           </form>
         </div>
       </section>
 
-      <section id="dashboardView" class="hidden min-h-screen">
+      <section id="dashboardView" class="hidden">
         <header class="app-header">
-          <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div class="brand-header">
-              <img src="/assets/doctor-house-logo.png" alt="Doctor House" class="brand-logo">
-              <div>
-                <h1 class="text-xl font-semibold">Tarefas</h1>
-                <p id="userInfo" class="text-sm text-slate-500"></p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <button id="completionNotificationsBtn" type="button" class="btn-secondary hidden">Conclusões <span id="completionNotificationsCount">0</span></button>
-              <button id="logoutBtn" class="btn-secondary">Sair</button>
+          <div class="app-header-inner">
+            <img src="/assets/doctor-house-logo.png" alt="Doctor House" class="brand-logo">
+            <label class="global-search" for="globalSearch">
+              <svg class="i"><use href="#i-search"/></svg>
+              <input id="globalSearch" type="search" placeholder="Buscar tarefas…" autocomplete="off" aria-label="Buscar tarefas" aria-keyshortcuts="Control+K">
+              <kbd>Ctrl K</kbd>
+            </label>
+            <div class="header-actions">
+              <button id="mobileSearchBtn" type="button" class="icon-btn mobile-only" aria-label="Buscar"><svg class="i"><use href="#i-search"/></svg></button>
+              <button id="completionNotificationsBtn" type="button" class="icon-btn hidden" aria-label="Conclusões da equipe" title="Conclusões da equipe"><svg class="i"><use href="#i-bell"/></svg><span id="completionNotificationsCount" class="icon-badge">0</span></button>
+              <div id="appSettingsSlot" class="settings-slot"></div>
+              <details class="user-menu" id="userMenu">
+                <summary class="user-chip" aria-label="Menu da conta">
+                  <span id="userAvatar" class="avatar" aria-hidden="true"></span>
+                  <span class="user-chip-text"><strong id="userName"></strong><small id="userInfo"></small></span>
+                  <svg class="i chevron"><use href="#i-chevron"/></svg>
+                </summary>
+                <div class="dropdown">
+                  <p class="dropdown-title" id="userMenuEmail"></p>
+                  <button id="themeToggle" type="button" class="dropdown-item"><svg class="i"><use href="#i-moon"/></svg><span>Tema: automático</span></button>
+                  <button id="testEmployeeSound" type="button" class="dropdown-item"><svg class="i"><use href="#i-sound"/></svg><span>Testar som</span></button>
+                  <button id="logoutBtn" type="button" class="dropdown-item is-danger"><svg class="i"><use href="#i-logout"/></svg><span>Sair</span></button>
+                </div>
+              </details>
             </div>
           </div>
         </header>
 
-        <section id="completionNotificationsPanel" class="mx-auto hidden max-w-7xl p-4" aria-label="Notificações de conclusão">
-          <h2 class="text-lg font-bold mb-3">Tarefas concluídas pela equipe</h2>
-          <div id="completionNotificationsList" class="space-y-2"></div>
+        <section id="completionNotificationsPanel" class="completion-panel hidden" aria-label="Notificações de conclusão">
+          <div class="completion-panel-head"><h2>Concluídas pela equipe</h2><button type="button" class="icon-btn icon-btn-sm" data-close-completions aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></div>
+          <div id="completionNotificationsList" class="completion-list"></div>
         </section>
-        <div id="adminView" class="mx-auto hidden max-w-7xl p-4">
-          <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+
+        <div id="adminView" class="admin-shell hidden">
+          <div class="page-heading">
             <div>
-              <h2 class="text-lg font-black text-slate-950">Gestão da equipe</h2>
-              <p class="text-sm text-slate-500">Acompanhe prioridades, prazos, equipe e tarefas de todos os responsaveis.</p>
+              <h2>Gestão da equipe</h2>
+              <p id="adminSubtitle">Prazos, prioridades e entregas de todos os responsáveis.</p>
             </div>
-            <div class="flex flex-wrap gap-2"><button id="backToMyTasksBtn" type="button" class="btn-secondary">Minhas tarefas</button><button type="button" data-open-task-creator class="btn-primary">＋ Criar tarefa</button></div>
+            <div class="page-actions"><button id="backToMyTasksBtn" type="button" class="btn-secondary">Minhas tarefas</button><button type="button" data-open-task-creator class="btn-primary"><svg class="i"><use href="#i-plus"/></svg>Criar tarefa</button></div>
           </div>
 
-          <nav class="admin-tabs" aria-label="Seções administrativas"><button data-admin-tab="overview">Visão geral</button><button data-admin-tab="tasks">Tarefas da equipe</button><button data-admin-tab="recurrences">Tarefas com repetição</button><button data-admin-tab="users">Pessoas e espaços</button><button data-admin-tab="sounds">Sons dos avisos</button></nav>
+          <nav class="admin-tabs" aria-label="Seções administrativas"><button data-admin-tab="overview">Visão geral</button><button data-admin-tab="tasks">Tarefas</button><button data-admin-tab="recurrences">Repetições</button><button data-admin-tab="users">Pessoas</button><button data-admin-tab="sounds">Sons e avisos</button></nav>
 
-<section data-admin-panel="recurrences" class="recurrences-page hidden" aria-labelledby="recurrenceHeading">
-<div class="recurrences-heading"><div><h2 id="recurrenceHeading">Tarefas com repetição</h2><p>Todas as programações da equipe, incluindo as tarefas diárias já cadastradas.</p></div><button type="button" class="btn-primary" data-open-task-creator data-repeat-default="weekdays">＋ Criar tarefa com repetição</button></div>
-<p class="recurrence-help">Aqui você vê as programações que geram novas tarefas nos dias escolhidos. As tarefas geradas aparecem em “Tarefas da equipe”, com seus próprios prazos e status.</p>
-<div class="recurrence-toolbar"><label class="search-field"><input id="recurrenceSearch" type="search" placeholder="Buscar título, descrição ou responsável" aria-label="Buscar tarefas com repetição"></label><select id="recurrenceEmployee" class="input" aria-label="Filtrar repetições por responsável"><option value="">Todos os responsáveis</option></select><button id="clearRecurrenceFilters" type="button" class="text-button">Limpar filtros</button></div>
-<p id="recurrenceCount" class="recurrence-count" role="status"></p><div id="recurrenceList" class="recurrence-list"></div>
-</section>
-<section data-admin-panel="sounds" class="panel-card sound-settings hidden" aria-labelledby="soundSettingsTitle">
-<h2 id="soundSettingsTitle">Sons dos avisos</h2>
-<p>Escolha o aviso de novas tarefas para toda a equipe. Ouça as opções antes de salvar.</p>
-<form id="soundSettingsForm">
-<fieldset id="soundChoices"><legend>Som da notificação</legend><div id="soundOptions" class="sound-options"></div></fieldset>
-<div class="sound-controls"><label for="soundVolume">Volume: <output id="soundVolumeValue" for="soundVolume">70%</output><input id="soundVolume" type="range" min="0" max="100" value="70"></label>
-<label for="soundRepeat">Repetir o toque<select id="soundRepeat" class="input"><option value="1">Uma vez</option><option value="2">Duas vezes</option><option value="3">Três vezes</option></select></label></div>
-<p class="sound-hint">Vale para toda a equipe, inclusive em outros computadores. O som toca com o painel aberto, após uma interação na página; o volume do computador também precisa estar ligado.</p>
-<p id="soundSettingsStatus" role="status" aria-live="polite"></p>
-<div class="sound-actions"><button id="previewSelectedSound" type="button" class="btn-secondary">Ouvir seleção</button><button id="saveSoundSettings" type="submit" class="btn-primary">Salvar para toda a equipe</button></div>
-</form></section>
-<section data-admin-panel="create" class="creator-page hidden" aria-labelledby="creatorHeading">
-            <div class="creator-heading"><p class="eyebrow">NOVA ATIVIDADE</p><h2 id="creatorHeading">Criar tarefa</h2><p>Defina o que precisa ser feito e escolha se a tarefa deve se repetir.</p></div>
+          <section data-admin-panel="recurrences" class="recurrences-page hidden" aria-labelledby="recurrenceHeading">
+            <div class="section-heading"><div><h2 id="recurrenceHeading">Tarefas com repetição</h2><p>Programações que geram novas tarefas nos dias escolhidos. As tarefas geradas aparecem em “Tarefas”, com prazos e status próprios.</p></div><button type="button" class="btn-primary" data-open-task-creator data-repeat-default="weekdays"><svg class="i"><use href="#i-plus"/></svg>Nova repetição</button></div>
+            <div class="toolbar"><label class="search-field"><svg class="i"><use href="#i-search"/></svg><input id="recurrenceSearch" type="search" placeholder="Buscar título, descrição ou responsável" aria-label="Buscar tarefas com repetição"></label><select id="recurrenceEmployee" class="input input-sm" aria-label="Filtrar repetições por responsável"><option value="">Todos os responsáveis</option></select><button id="clearRecurrenceFilters" type="button" class="text-button">Limpar filtros</button></div>
+            <p id="recurrenceCount" class="muted-count" role="status"></p><div id="recurrenceList" class="recurrence-list"></div>
+          </section>
+
+          <section data-admin-panel="sounds" class="panel-card sound-settings hidden" aria-labelledby="soundSettingsTitle">
+            <h2 id="soundSettingsTitle">Sons dos avisos</h2>
+            <p>Escolha o aviso de novas tarefas para toda a equipe. Ouça as opções antes de salvar.</p>
+            <form id="soundSettingsForm">
+              <fieldset id="soundChoices"><legend>Som da notificação</legend><div id="soundOptions" class="sound-options"></div></fieldset>
+              <div class="sound-controls"><label for="soundVolume">Volume: <output id="soundVolumeValue" for="soundVolume">70%</output><input id="soundVolume" type="range" min="0" max="100" value="70"></label>
+              <label for="soundRepeat">Repetir o toque<select id="soundRepeat" class="input"><option value="1">Uma vez</option><option value="2">Duas vezes</option><option value="3">Três vezes</option></select></label></div>
+              <p class="sound-hint">Vale para toda a equipe, inclusive em outros computadores. O som toca com o painel aberto, após uma interação na página; o volume do computador também precisa estar ligado.</p>
+              <p id="soundSettingsStatus" role="status" aria-live="polite"></p>
+              <div class="form-actions"><button id="previewSelectedSound" type="button" class="btn-secondary">Ouvir seleção</button><button id="saveSoundSettings" type="submit" class="btn-primary">Salvar para toda a equipe</button></div>
+            </form>
+          </section>
+
+          <section data-admin-panel="create" class="creator-page hidden" aria-labelledby="creatorHeading">
+            <div class="section-heading"><div><h2 id="creatorHeading">Criar tarefa</h2><p>Defina o que precisa ser feito e escolha se a tarefa deve se repetir.</p></div></div>
             <form id="taskCreatorForm" class="creator-form">
               <div class="creator-main">
                 <label class="field-label" for="creatorTitle">Título da tarefa *<input id="creatorTitle" class="input" name="titulo" required placeholder="O que precisa ser feito?"></label>
                 <label class="field-label" for="creatorDescription">Descrição<textarea id="creatorDescription" class="input" name="descricao" rows="4" placeholder="Adicione instruções, links ou informações importantes"></textarea></label>
                 <div class="creator-two-columns">
                   <label class="field-label" for="creatorEmployee">Responsável *<select id="creatorEmployee" class="input" name="atribuidoPara" required></select></label>
-                  <label class="field-label" for="creatorWorkspace">Workspace *<select id="creatorWorkspace" class="input" name="workspace" required></select></label>
+                  <label class="field-label" for="creatorWorkspace">Espaço *<select id="creatorWorkspace" class="input" name="workspace" required></select></label>
                 </div>
                 <label class="field-label" for="creatorPriority">Prioridade<select id="creatorPriority" class="input" name="prioridade"><option value="Baixa">Baixa</option><option value="Media" selected>Média</option><option value="Alta">Alta</option><option value="Urgente">Urgente</option></select></label>
               </div>
               <aside class="creator-schedule" aria-label="Prazo e repetição">
-                <div><span class="creator-repeat-icon" aria-hidden="true">↻</span><h3>Prazo e repetição</h3><p>Uma vez ou sempre que precisar.</p></div>
+                <div><span class="creator-repeat-icon" aria-hidden="true"><svg class="i"><use href="#i-repeat"/></svg></span><h3>Prazo e repetição</h3><p>Uma vez ou sempre que precisar.</p></div>
                 <label class="field-label" for="creatorRepeat">Repetir<select id="creatorRepeat" class="input"><option value="none">Não repetir</option><option value="daily">Todos os dias</option><option value="weekdays">Dias úteis — segunda a sexta</option><option value="weekly">Toda semana</option><option value="custom">Personalizar dias da semana</option></select></label>
                 <label id="creatorDateField" class="field-label" for="creatorDate">Prazo *<input id="creatorDate" class="input" name="dataPrazo" type="date" required></label>
                 <label id="creatorWeeklyField" class="field-label hidden" for="creatorWeekday">Em qual dia?<select id="creatorWeekday" class="input"><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option><option value="0">Domingo</option></select></label>
-                <fieldset id="creatorCustomDays" class="hidden"><legend>Dias da repetição *</legend><div class="creator-weekdays"><label><input type="checkbox" name="creatorDays" value="1" checked><span>Seg</span></label><label><input type="checkbox" name="creatorDays" value="2" checked><span>Ter</span></label><label><input type="checkbox" name="creatorDays" value="3" checked><span>Qua</span></label><label><input type="checkbox" name="creatorDays" value="4" checked><span>Qui</span></label><label><input type="checkbox" name="creatorDays" value="5" checked><span>Sex</span></label><label><input type="checkbox" name="creatorDays" value="6" ><span>Sáb</span></label><label><input type="checkbox" name="creatorDays" value="0" ><span>Dom</span></label></div></fieldset>
+                <fieldset id="creatorCustomDays" class="hidden"><legend>Dias da repetição *</legend><div class="weekday-picker"><label><input type="checkbox" name="creatorDays" value="1" checked><span>Seg</span></label><label><input type="checkbox" name="creatorDays" value="2" checked><span>Ter</span></label><label><input type="checkbox" name="creatorDays" value="3" checked><span>Qua</span></label><label><input type="checkbox" name="creatorDays" value="4" checked><span>Qui</span></label><label><input type="checkbox" name="creatorDays" value="5" checked><span>Sex</span></label><label><input type="checkbox" name="creatorDays" value="6"><span>Sáb</span></label><label><input type="checkbox" name="creatorDays" value="0"><span>Dom</span></label></div></fieldset>
                 <label class="field-label" for="creatorTime">Horário do prazo (opcional)<input id="creatorTime" class="input" name="horarioPrazo" type="time"></label>
                 <p id="creatorRepeatSummary" class="creator-summary" role="status"></p>
               </aside>
-              <div class="creator-footer"><p id="creatorError" class="creator-error hidden" role="alert"></p><span>Os campos com * são obrigatórios.</span><div><button id="creatorCancel" type="button" class="btn-secondary">Voltar</button><button id="creatorSubmit" class="btn-primary" type="submit">Criar tarefa</button></div></div>
+              <div class="creator-footer"><p id="creatorError" class="form-error hidden" role="alert"></p><span>Os campos com * são obrigatórios.</span><div><button id="creatorCancel" type="button" class="btn-secondary">Voltar</button><button id="creatorSubmit" class="btn-primary" type="submit">Criar tarefa</button></div></div>
             </form>
           </section>
-<div data-admin-panel="overview" class="management-stats grid gap-3 sm:grid-cols-4">
-            <div class="stat-card stat-pending">
-              <p class="text-sm text-slate-500">Pendentes</p>
-              <p id="statPendente" class="mt-2 text-3xl font-semibold"></p>
-            </div>
-            <div class="stat-card stat-progress">
-              <p class="text-sm text-slate-500">Em andamento</p>
-              <p id="statAndamento" class="mt-2 text-3xl font-semibold"></p>
-            </div>
-            <div class="stat-card stat-done">
-              <p class="text-sm text-slate-500">Concluidas</p>
-              <p id="statConcluida" class="mt-2 text-3xl font-semibold"></p>
-            </div>
-            <div class="stat-card stat-total">
-              <p class="text-sm text-slate-500">Total</p>
-              <p id="statTotal" class="mt-2 text-3xl font-semibold"></p>
-            </div>
+
+          <div data-admin-panel="overview" class="kpi-grid">
+            <div class="kpi kpi-alert"><p><svg class="i"><use href="#i-clock"/></svg>Atrasadas</p><strong id="statAtrasadas">–</strong><small id="statAtrasadasHint">&nbsp;</small></div>
+            <div class="kpi"><p><svg class="i"><use href="#i-calendar"/></svg>Vencem hoje</p><strong id="statHoje">–</strong><small id="statHojeHint">&nbsp;</small></div>
+            <div class="kpi"><p><svg class="i"><use href="#i-play"/></svg>Em andamento</p><strong id="statAndamento">–</strong><small id="statAndamentoHint">&nbsp;</small></div>
+            <div class="kpi"><p><svg class="i"><use href="#i-check"/></svg>Concluídas hoje</p><strong><span id="statConcluida">–</span> <span class="kpi-of">de <span id="statTotal">–</span> abertas hoje</span></strong><div class="kpi-bar"><i id="statProgress"></i></div></div>
           </div>
 
-          <section data-admin-panel="overview" class="management-overview mt-4">
-            <div class="management-heading"><div><h2>Acompanhar a equipe</h2><p>Prazos em atenção e as entregas mais recentes.</p></div><label>Responsável<select id="overviewEmployee" class="input"><option value="">Toda a equipe</option></select></label></div>
+          <section data-admin-panel="overview" class="management-overview">
+            <div class="management-heading">
+              <h3>Acompanhar</h3>
+              <div id="overviewPeople" class="people-chips" role="group" aria-label="Filtrar por responsável"></div>
+              <label class="sr-only">Responsável<select id="overviewEmployee" class="input"><option value="">Toda a equipe</option></select></label>
+            </div>
             <div class="management-columns">
-              <section class="management-column management-overdue"><header><h3>Atrasadas</h3><span id="adminTodayOverdueCount"></span></header><p>Precisam de atenção primeiro</p><div id="adminTodayOverdue" class="management-list"></div></section>
-              <section class="management-column management-pending"><header><h3>Pendentes</h3><span id="adminTodayDueCount"></span></header><p>A fazer e em andamento, dentro do prazo</p><div id="adminTodayDue" class="management-list"></div></section>
-              <section class="management-column management-completed"><header><h3>Últimas concluídas</h3><span id="adminCompletedCount"></span></header><p>Da conclusão mais recente para a mais antiga</p><div id="adminCompletedTasks" class="management-list"></div></section>
+              <section class="management-column management-overdue"><header><h3><i class="dot"></i>Atrasadas</h3><span id="adminTodayOverdueCount" class="count-pill"></span></header><div id="adminTodayOverdue" class="management-list"><span class="skeleton sk-card"></span><span class="skeleton sk-card"></span></div></section>
+              <section class="management-column management-pending"><header><h3><i class="dot"></i>A fazer e em andamento</h3><span id="adminTodayDueCount" class="count-pill"></span></header><div id="adminTodayDue" class="management-list"><span class="skeleton sk-card"></span><span class="skeleton sk-card"></span></div></section>
+              <section class="management-column management-completed"><header><h3><i class="dot"></i>Últimas concluídas</h3><span id="adminCompletedCount" class="count-pill"></span></header><div id="adminCompletedTasks" class="management-list"><span class="skeleton sk-card"></span></div></section>
             </div>
           </section>
 
           <section data-admin-panel="overview" class="recurrence-overview panel-card"><div><h2>Tarefas com repetição</h2><p id="recurrenceTotal">Carregando programações…</p></div><button type="button" data-admin-tab="recurrences" class="btn-secondary">Ver repetições</button></section>
 
-          <div data-admin-panel="tasks" class="toolbar-panel mt-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div class="grid flex-1 gap-3 sm:grid-cols-3">
-              <label>
-                <span class="text-sm font-medium">Responsavel</span>
-                <select id="filterEmployee" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"></select>
-              </label>
-              <label>
-                <span class="text-sm font-medium">Workspace</span>
-                <select id="filterWorkspace" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"></select>
-              </label>
-              <label>
-                <span class="text-sm font-medium">Status</span>
-                <select id="filterStatus" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2">
-                  <option value="">Todos</option>
-                  <option selected>Pendente</option>
-                  <option>Em Andamento</option>
-                  <option>Concluida</option>
-                </select>
-              </label>
+          <div data-admin-panel="tasks" class="tasks-panel">
+            <div class="toolbar">
+              <label class="search-field admin-search"><svg class="i"><use href="#i-search"/></svg><input id="adminSearch" type="search" placeholder="Buscar tarefas da equipe" aria-label="Buscar tarefas da equipe"></label>
+              <label class="filter-select"><span>Status</span><select id="filterStatus" class="input input-sm"><option value="__open">Abertas</option><option value="">Todas</option><option value="Pendente" selected>Pendentes</option><option value="Em Andamento">Em andamento</option><option value="Concluida">Concluídas</option></select></label>
+              <label class="filter-select"><span>Responsável</span><select id="filterEmployee" class="input input-sm"></select></label>
+              <label class="filter-select"><span>Espaço</span><select id="filterWorkspace" class="input input-sm"></select></label>
+              <span id="adminTaskCount" class="muted-count toolbar-end"></span>
+              <button id="exportTasksBtn" type="button" class="btn-secondary btn-sm"><svg class="i"><use href="#i-download"/></svg>Exportar</button>
             </div>
-            <div class="flex flex-wrap gap-2">
-
-
-              <button data-modal="userModal" data-mode="create" class="btn-secondary">Novo Usuario</button>
-
+            <div id="bulkBar" class="bulk-bar hidden" role="region" aria-label="Ações em lote">
+              <strong id="bulkCount">0 selecionadas</strong>
+              <button id="bulkComplete" type="button" class="btn-secondary btn-sm"><svg class="i"><use href="#i-check"/></svg>Concluir</button>
+              <button id="bulkDelete" type="button" class="btn-secondary btn-sm is-danger">Excluir</button>
+              <button id="bulkClear" type="button" class="text-button">Limpar seleção</button>
             </div>
-          </div>
-
-          <div data-admin-panel="tasks" class="table-panel mt-4"><label class="admin-search search-field"><span aria-hidden="true">⌕</span><input id="adminSearch" type="search" placeholder="Buscar tarefas da equipe" aria-label="Buscar tarefas da equipe"></label>
-            <div class="section-title">
-              <div>
-                <h2>Tarefas</h2>
-                <p>Lista geral filtrada por responsavel, workspace e status.</p>
-              </div>
-            </div>
-            <div class="overflow-x-auto">
-              <table role="table" class="mobile-table min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50">
+            <div class="table-card">
+              <table class="data-table mobile-table">
+                <thead>
                   <tr>
-                    <th class="px-4 py-3 text-left font-medium">Titulo</th>
-                    <th class="px-4 py-3 text-left font-medium">Responsavel</th>
-                    <th class="px-4 py-3 text-left font-medium">Prioridade</th>
-                    <th class="px-4 py-3 text-left font-medium">Prazo</th>
-                    <th class="px-4 py-3 text-left font-medium">Concluída em</th>
-                    <th class="px-4 py-3 text-left font-medium">Status</th>
-                    <th class="px-4 py-3 text-left font-medium">Tipo</th>
-                    <th class="px-4 py-3 text-right font-medium">Acoes</th>
+                    <th class="col-check"><input id="selectAllTasks" type="checkbox" aria-label="Selecionar todas as tarefas visíveis"></th>
+                    <th>Tarefa</th>
+                    <th>Responsável</th>
+                    <th>Prioridade</th>
+                    <th>Prazo</th>
+                    <th>Status</th>
+                    <th class="col-actions"><span class="sr-only">Ações</span></th>
                   </tr>
                 </thead>
-              <tbody id="adminTaskRows" class="divide-y divide-slate-100"></tbody>
+                <tbody id="adminTaskRows"></tbody>
               </table>
             </div>
           </div>
 
-          <div data-admin-panel="users" class="table-panel mt-4"><label class="admin-search search-field"><span aria-hidden="true">⌕</span><input id="userSearch" type="search" placeholder="Buscar pessoa, e-mail ou workspace" aria-label="Buscar usuários"></label>
-            <div class="section-title">
-              <div>
-                <h2>Pessoas e espaços</h2>
-                <p>Gerencie os acessos e a organização da equipe.</p><button data-modal="workspaceModal" class="text-button">＋ Novo workspace</button>
-              </div>
-              <button data-modal="userModal" data-mode="create" class="btn-primary">Novo Usuario</button>
-            </div>
-            <div class="overflow-x-auto">
-              <table role="table" class="mobile-table min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50">
-                  <tr>
-                    <th class="px-4 py-3 text-left font-medium">Nome</th>
-                    <th class="px-4 py-3 text-left font-medium">Login / E-mail</th>
-                    <th class="px-4 py-3 text-left font-medium">Perfil</th>
-                    <th class="px-4 py-3 text-left font-medium">Workspace</th>
-                    <th class="px-4 py-3 text-right font-medium">Acoes</th>
-                  </tr>
-                </thead>
-                <tbody id="adminUserRows" class="divide-y divide-slate-100"></tbody>
+          <div data-admin-panel="users" class="users-panel">
+            <div class="section-heading"><div><h2>Pessoas e espaços</h2><p>Gerencie acessos, permissões e a organização da equipe.</p></div><div class="page-actions"><button data-modal="workspaceModal" type="button" class="btn-secondary">Novo espaço</button><button data-modal="userModal" data-mode="create" type="button" class="btn-primary"><svg class="i"><use href="#i-plus"/></svg>Novo usuário</button></div></div>
+            <div class="toolbar"><label class="search-field"><svg class="i"><use href="#i-search"/></svg><input id="userSearch" type="search" placeholder="Buscar pessoa, e-mail ou espaço" aria-label="Buscar usuários"></label></div>
+            <div class="table-card">
+              <table class="data-table mobile-table">
+                <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Espaço</th><th class="col-actions"><span class="sr-only">Ações</span></th></tr></thead>
+                <tbody id="adminUserRows"></tbody>
               </table>
             </div>
           </div>
         </div>
 
-        <div id="employeeView" class="employee-shell mx-auto hidden max-w-7xl p-4">
-
+        <div id="employeeView" class="employee-shell hidden">
           <aside class="workspace-sidebar" aria-label="Navegação das tarefas">
-            <button data-modal="employeeTaskModal" class="btn-primary new-task-btn"><span aria-hidden="true">＋</span> Nova tarefa</button>
-            <p class="nav-caption">MINHAS LISTAS</p>
+            <button data-modal="employeeTaskModal" type="button" class="btn-primary new-task-btn"><svg class="i"><use href="#i-plus"/></svg>Nova tarefa<kbd>N</kbd></button>
+            <p class="nav-caption">Minhas listas</p>
             <nav id="employeeSummary" aria-label="Filtrar tarefas"></nav>
             <div id="employeeTaskFilters" class="hidden"></div>
+            <p class="nav-caption">Mais</p>
             <div class="sidebar-tools">
-              <button id="openEmployeeTemplatesBtn" class="sidebar-link">↻ <span>Tarefas diárias</span></button>
-              <button id="openAdminControlBtn" type="button" class="sidebar-link hidden">▦ <span>Gestão da equipe</span></button>
+              <button id="sentTasksLink" type="button" class="sidebar-link"><svg class="i"><use href="#i-send"/></svg><span>Enviadas por mim</span><strong id="sentTasksCount"></strong></button>
+              <button id="openEmployeeTemplatesBtn" type="button" class="sidebar-link"><svg class="i"><use href="#i-repeat"/></svg><span>Tarefas diárias</span></button>
+              <button id="openAdminControlBtn" type="button" class="sidebar-link hidden"><svg class="i"><use href="#i-grid"/></svg><span>Gestão da equipe</span></button>
             </div>
-            <p class="sidebar-note">Um passo de cada vez.<br>Seu trabalho, em ordem.</p>
           </aside>
           <div class="workspace-main">
-            <div class="workspace-heading"><div><p class="eyebrow">ESPAÇO DE TRABALHO</p><h2 id="employeeGreeting">Minhas tarefas</h2><p>Mais clareza para cuidar do que importa.</p></div><button type="button" id="testEmployeeSound" class="btn-secondary">Testar som</button></div>
-            <div class="search-toolbar"><label class="search-field"><span aria-hidden="true">⌕</span><input id="taskSearch" type="search" placeholder="Buscar nas tarefas desta lista" aria-label="Buscar nas tarefas desta lista"></label><span class="order-note">Em andamento primeiro · Prazo mais antigo</span><button id="clearTaskFilters" class="text-button">Limpar filtros</button></div>
-            <div id="employeeTasks"></div>
-            <div id="employeeRequestsPanel" class="mt-5 hidden"></div>
+            <div class="workspace-heading">
+              <div><h2 id="employeeGreeting">Minhas tarefas</h2><p id="employeeSubtitle"></p></div>
+              <div class="view-switch" role="group" aria-label="Modo de exibição">
+                <button type="button" data-employee-view="list" aria-pressed="true"><svg class="i"><use href="#i-list"/></svg>Lista</button>
+                <button type="button" data-employee-view="board" aria-pressed="false"><svg class="i"><use href="#i-board"/></svg>Quadro</button>
+                <button type="button" data-employee-view="agenda" aria-pressed="false"><svg class="i"><use href="#i-calendar"/></svg>Agenda</button>
+              </div>
+            </div>
+            <form id="quickAddForm" class="quick-add" autocomplete="off">
+              <svg class="i quick-add-icon"><use href="#i-plus"/></svg>
+              <input id="quickAddInput" maxlength="200" placeholder="Adicionar tarefa rápida…  ex.: Ligar fornecedor amanhã 10h !alta" aria-label="Adicionar tarefa rápida. Use hoje, amanhã, um dia da semana, um horário como 10h e !alta para prioridade.">
+              <span id="quickAddPreview" class="quick-add-preview" aria-live="polite"></span>
+              <button type="submit" class="btn-primary btn-sm">Adicionar</button>
+            </form>
+            <div class="search-toolbar hidden"><label class="search-field"><input id="taskSearch" type="search" aria-label="Buscar nas tarefas desta lista"></label><button id="clearTaskFilters" type="button" class="text-button">Limpar filtros</button></div>
+            <div id="employeeTasks"><div class="task-list-panel"><span class="skeleton sk-row"></span><span class="skeleton sk-row"></span><span class="skeleton sk-row"></span></div></div>
+            <div id="employeeRequestsPanel" class="hidden"></div>
           </div>
         </div>
       </section>
     </main>
 
+    <nav id="mobileNav" class="mobile-nav" aria-label="Navegação principal">
+      <button type="button" data-mobile-nav="tasks" class="is-active"><svg class="i"><use href="#i-tasks"/></svg><span>Tarefas</span></button>
+      <button type="button" data-mobile-nav="agenda"><svg class="i"><use href="#i-calendar"/></svg><span>Agenda</span></button>
+      <button type="button" data-mobile-nav="daily"><svg class="i"><use href="#i-repeat"/></svg><span>Diárias</span></button>
+      <button type="button" data-mobile-nav="admin" class="hidden"><svg class="i"><use href="#i-grid"/></svg><span>Gestão</span></button>
+      <button type="button" data-mobile-nav="alerts"><svg class="i"><use href="#i-bell"/></svg><span>Avisos</span></button>
+    </nav>
+    <button id="mobileFab" type="button" class="mobile-fab" aria-label="Nova tarefa"><svg class="i"><use href="#i-plus"/></svg></button>
+
     <div id="taskModal" class="modal hidden">
       <form id="taskForm" class="modal-panel">
-        <h2 id="taskModalTitle" class="text-lg font-semibold">Nova Tarefa</h2>
+        <h2 id="taskModalTitle">Nova tarefa</h2>
         <input name="id" type="hidden">
-        <div class="mt-4 grid gap-3">
-          <input name="titulo" required placeholder="Titulo" class="input">
-          <textarea name="descricao" placeholder="Descricao" class="input"></textarea>
-          <select name="prioridade" required class="input">
-            <option>Baixa</option><option>Media</option><option>Alta</option><option>Urgente</option>
-          </select>
-          <input name="dataPrazo" required type="date" class="input">
-          <div class="time-select" data-time-field="horarioPrazo">
-            <input name="horarioPrazo" type="hidden">
-            <select class="input" data-time-hour aria-label="Hora opcional"></select>
-            <select class="input" data-time-minute aria-label="Minuto opcional"></select>
+        <div class="form-grid">
+          <input name="titulo" required placeholder="Título" class="input">
+          <textarea name="descricao" placeholder="Descrição" class="input"></textarea>
+          <div class="form-row">
+            <select name="prioridade" required class="input">
+              <option value="Baixa">Baixa</option><option value="Media">Média</option><option value="Alta">Alta</option><option value="Urgente">Urgente</option>
+            </select>
+            <select name="status" required class="input">
+              <option value="Pendente">Pendente</option><option value="Em Andamento">Em andamento</option><option value="Concluida">Concluída</option>
+            </select>
           </div>
-          <select name="status" required class="input">
-            <option>Pendente</option><option>Em Andamento</option><option>Concluida</option>
-          </select>
-          <select name="atribuidoPara" required class="input employeeSelect"></select>
-          <select name="workspace" required class="input workspaceSelect"></select>
+          <div class="form-row">
+            <input name="dataPrazo" required type="date" class="input">
+            <div class="time-select" data-time-field="horarioPrazo">
+              <input name="horarioPrazo" type="hidden">
+              <select class="input" data-time-hour aria-label="Hora (opcional)"></select>
+              <select class="input" data-time-minute aria-label="Minuto (opcional)"></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <select name="atribuidoPara" required class="input employeeSelect"></select>
+            <select name="workspace" required class="input workspaceSelect"></select>
+          </div>
         </div>
-        <p id="taskSaveError" role="alert" class="hidden mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700"></p><div class="mt-5 flex justify-end gap-2">
-          <button type="button" class="closeModal rounded-md border px-3 py-2">Cancelar</button>
-          <button type="submit" class="rounded-md bg-slate-900 px-3 py-2 text-white">Salvar</button>
+        <p id="taskSaveError" role="alert" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="closeModal btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar</button>
         </div>
       </form>
     </div>
 
     <div id="templateModal" class="modal hidden">
       <form id="templateForm" class="modal-panel">
-        <h2 class="text-lg font-semibold">Novo Modelo Diario</h2>
-        <div class="mt-4 grid gap-3">
-          <input name="titulo" required placeholder="Titulo" class="input">
-          <textarea name="descricao" placeholder="Descricao" class="input"></textarea>
+        <h2>Novo modelo diário</h2>
+        <div class="form-grid">
+          <input name="titulo" required placeholder="Título" class="input">
+          <textarea name="descricao" placeholder="Descrição" class="input"></textarea>
           <select name="prioridade" required class="input">
-            <option>Baixa</option><option selected>Media</option><option>Alta</option><option>Urgente</option>
+            <option value="Baixa">Baixa</option><option value="Media" selected>Média</option><option value="Alta">Alta</option><option value="Urgente">Urgente</option>
           </select>
           <div class="time-select" data-time-field="horarioPrazo">
             <input name="horarioPrazo" type="hidden">
-            <select class="input" data-time-hour aria-label="Hora opcional"></select>
-            <select class="input" data-time-minute aria-label="Minuto opcional"></select>
+            <select class="input" data-time-hour aria-label="Hora (opcional)"></select>
+            <select class="input" data-time-minute aria-label="Minuto (opcional)"></select>
           </div>
           <select name="atribuidoPara" required class="input employeeSelect"></select>
           <select name="workspace" required class="input workspaceSelect"></select>
-          <div>
-            <p class="mb-2 text-sm font-medium">Dias da semana</p>
-            <div class="grid grid-cols-4 gap-2 text-sm">
-              <label class="flex items-center gap-1"><input name="diasSemana" value="1" type="checkbox" checked> Seg</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="2" type="checkbox" checked> Ter</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="3" type="checkbox" checked> Qua</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="4" type="checkbox" checked> Qui</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="5" type="checkbox" checked> Sex</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="6" type="checkbox"> Sab</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="0" type="checkbox"> Dom</label>
+          <fieldset><legend>Dias da semana</legend>
+            <div class="weekday-picker">
+              <label><input name="diasSemana" value="1" type="checkbox" checked><span>Seg</span></label><label><input name="diasSemana" value="2" type="checkbox" checked><span>Ter</span></label><label><input name="diasSemana" value="3" type="checkbox" checked><span>Qua</span></label><label><input name="diasSemana" value="4" type="checkbox" checked><span>Qui</span></label><label><input name="diasSemana" value="5" type="checkbox" checked><span>Sex</span></label><label><input name="diasSemana" value="6" type="checkbox"><span>Sáb</span></label><label><input name="diasSemana" value="0" type="checkbox"><span>Dom</span></label>
             </div>
-          </div>
-          <label class="flex items-center gap-2 text-sm text-slate-600">
-            <input name="criarHoje" value="true" type="checkbox" class="h-4 w-4 rounded border-slate-300">
-            <span>Criar tambem a tarefa de hoje</span>
-          </label>
+          </fieldset>
+          <label class="check-label"><input name="criarHoje" value="true" type="checkbox"><span>Criar também a tarefa de hoje</span></label>
         </div>
-        <div class="mt-5 flex justify-end gap-2">
-          <button type="button" class="closeModal rounded-md border px-3 py-2">Cancelar</button>
-          <button class="rounded-md bg-slate-900 px-3 py-2 text-white">Salvar</button>
+        <div class="modal-actions">
+          <button type="button" class="closeModal btn-secondary">Cancelar</button>
+          <button class="btn-primary">Salvar</button>
         </div>
       </form>
     </div>
 
     <div id="employeeTemplatesListModal" class="modal hidden">
-      <div class="modal-panel max-w-4xl">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="modal-panel modal-wide">
+        <div class="modal-heading">
           <div>
-            <h2 class="text-lg font-semibold">Tarefas Diarias Programadas</h2>
-            <p class="mt-1 text-sm text-slate-500">Modelos que viram tarefa automaticamente todos os dias.</p>
+            <h2>Tarefas diárias programadas</h2>
+            <p class="modal-hint">Modelos que viram tarefa automaticamente nos dias escolhidos.</p>
           </div>
-          <button data-modal="employeeTaskModal" data-repeat-default="weekdays" data-recurring-create class="rounded-md bg-slate-900 px-3 py-2 text-sm font-bold text-white">Criar tarefa com repetição</button>
+          <button type="button" data-modal="employeeTaskModal" data-repeat-default="weekdays" data-recurring-create class="btn-primary btn-sm"><svg class="i"><use href="#i-plus"/></svg>Nova repetição</button>
         </div>
-        <div id="employeeTemplates" class="mt-4 overflow-hidden rounded-lg border border-slate-200"></div>
-        <div class="mt-5 flex justify-end">
-          <button type="button" class="closeModal rounded-md border px-3 py-2">Fechar</button>
+        <div id="employeeTemplates" class="templates-list"></div>
+        <div class="modal-actions">
+          <button type="button" class="closeModal btn-secondary">Fechar</button>
         </div>
       </div>
     </div>
 
     <div id="employeeTemplateModal" class="modal hidden">
       <form id="employeeTemplateForm" class="modal-panel">
-        <h2 class="text-lg font-semibold">Minha Tarefa Diaria</h2>
-        <p class="mt-1 text-sm text-slate-500">Ela sera criada automaticamente todos os dias para voce.</p>
-        <div class="mt-4 grid gap-3">
-          <input name="titulo" required placeholder="Titulo" class="input">
-          <textarea name="descricao" placeholder="Descricao" class="input"></textarea>
+        <h2>Minha tarefa diária</h2>
+        <p class="modal-hint">Ela será criada automaticamente nos dias escolhidos para você.</p>
+        <div class="form-grid">
+          <input name="titulo" required placeholder="Título" class="input">
+          <textarea name="descricao" placeholder="Descrição" class="input"></textarea>
           <select name="prioridade" required class="input">
-            <option>Baixa</option><option selected>Media</option><option>Alta</option><option>Urgente</option>
+            <option value="Baixa">Baixa</option><option value="Media" selected>Média</option><option value="Alta">Alta</option><option value="Urgente">Urgente</option>
           </select>
           <div class="time-select" data-time-field="horarioPrazo">
             <input name="horarioPrazo" type="hidden">
-            <select class="input" data-time-hour aria-label="Hora opcional"></select>
-            <select class="input" data-time-minute aria-label="Minuto opcional"></select>
+            <select class="input" data-time-hour aria-label="Hora (opcional)"></select>
+            <select class="input" data-time-minute aria-label="Minuto (opcional)"></select>
           </div>
-          <div>
-            <p class="mb-2 text-sm font-medium">Dias da semana</p>
-            <div class="grid grid-cols-4 gap-2 text-sm">
-              <label class="flex items-center gap-1"><input name="diasSemana" value="1" type="checkbox" checked> Seg</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="2" type="checkbox" checked> Ter</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="3" type="checkbox" checked> Qua</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="4" type="checkbox" checked> Qui</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="5" type="checkbox" checked> Sex</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="6" type="checkbox"> Sab</label>
-              <label class="flex items-center gap-1"><input name="diasSemana" value="0" type="checkbox"> Dom</label>
+          <fieldset><legend>Dias da semana</legend>
+            <div class="weekday-picker">
+              <label><input name="diasSemana" value="1" type="checkbox" checked><span>Seg</span></label><label><input name="diasSemana" value="2" type="checkbox" checked><span>Ter</span></label><label><input name="diasSemana" value="3" type="checkbox" checked><span>Qua</span></label><label><input name="diasSemana" value="4" type="checkbox" checked><span>Qui</span></label><label><input name="diasSemana" value="5" type="checkbox" checked><span>Sex</span></label><label><input name="diasSemana" value="6" type="checkbox"><span>Sáb</span></label><label><input name="diasSemana" value="0" type="checkbox"><span>Dom</span></label>
             </div>
-          </div>
-          <label class="flex items-center gap-2 text-sm text-slate-600">
-            <input name="criarHoje" value="true" type="checkbox" checked class="h-4 w-4 rounded border-slate-300">
-            <span>Criar tambem a tarefa de hoje</span>
-          </label>
+          </fieldset>
+          <label class="check-label"><input name="criarHoje" value="true" type="checkbox" checked><span>Criar também a tarefa de hoje</span></label>
         </div>
-        <div class="mt-5 flex justify-end gap-2">
-          <button type="button" class="closeModal rounded-md border px-3 py-2">Cancelar</button>
-          <button class="rounded-md bg-slate-900 px-3 py-2 text-white">Salvar</button>
+        <div class="modal-actions">
+          <button type="button" class="closeModal btn-secondary">Cancelar</button>
+          <button class="btn-primary">Salvar</button>
         </div>
       </form>
     </div>
 
     <div id="employeeTaskModal" class="modal hidden">
       <form id="employeeTaskForm" class="modal-panel">
-        <h2 id="employeeTaskTitle" class="text-lg font-semibold">Nova tarefa</h2>
-        <p id="employeeTaskHint" class="mt-1 text-sm text-slate-500">Esta tarefa será criada para você.</p>
-        <div id="employeeRecipientField" class="mt-4 hidden">
+        <h2 id="employeeTaskTitle">Nova tarefa</h2>
+        <p id="employeeTaskHint" class="modal-hint">Esta tarefa será criada para você.</p>
+        <div id="employeeRecipientField" class="hidden">
           <label class="field-label">Para quem é esta tarefa?
             <select id="employeeRecipient" name="recipientId" class="input" disabled><option value="">Para mim</option></select>
           </label>
         </div>
         <input name="id" type="hidden">
-        <div class="mt-4 grid gap-3">
-          <input name="titulo" required placeholder="Titulo" class="input">
-          <textarea name="descricao" placeholder="Descricao" class="input"></textarea>
+        <div class="form-grid">
+          <input name="titulo" required placeholder="Título" class="input">
+          <textarea name="descricao" placeholder="Descrição" class="input"></textarea>
           <select name="prioridade" required class="input">
-            <option>Baixa</option><option selected>Media</option><option>Alta</option><option>Urgente</option>
+            <option value="Baixa">Baixa</option><option value="Media" selected>Média</option><option value="Alta">Alta</option><option value="Urgente">Urgente</option>
           </select>
-          <input name="dataPrazo" required type="date" class="input">
-          <div class="time-select" data-time-field="horarioPrazo">
-            <input name="horarioPrazo" type="hidden">
-            <select class="input" data-time-hour aria-label="Hora opcional"></select>
-            <select class="input" data-time-minute aria-label="Minuto opcional"></select>
+          <div class="form-row">
+            <input name="dataPrazo" required type="date" class="input">
+            <div class="time-select" data-time-field="horarioPrazo">
+              <input name="horarioPrazo" type="hidden">
+              <select class="input" data-time-hour aria-label="Hora (opcional)"></select>
+              <select class="input" data-time-minute aria-label="Minuto (opcional)"></select>
+            </div>
           </div>
         </div>
-        <div id="employeeTaskEditFields" class="mt-4 grid gap-3" hidden>
-          <label class="field-label">Status<select name="status" class="input"><option>Pendente</option><option>Em Andamento</option><option>Concluida</option></select></label>
+        <div id="employeeTaskEditFields" class="form-grid" hidden>
+          <label class="field-label">Status<select name="status" class="input"><option value="Pendente">Pendente</option><option value="Em Andamento">Em andamento</option><option value="Concluida">Concluída</option></select></label>
           <label class="field-label">Observação de conclusão<textarea name="obsConclusao" class="input" placeholder="Usada quando a tarefa estiver concluída"></textarea></label>
         </div>
-        <p id="employeeTaskError" class="hidden mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700" role="alert"></p>
-        <div id="employeeRecurrenceFields" class="mt-4 grid gap-3" hidden>
+        <p id="employeeTaskError" class="form-error hidden" role="alert"></p>
+        <div id="employeeRecurrenceFields" class="form-grid" hidden>
           <label class="field-label">Repetir
             <select id="employeeRepeat" class="input">
               <option value="none">Não repetir</option>
@@ -433,37 +454,33 @@
           <label id="employeeRepeatWeekdayField" class="field-label" hidden>Dia da semana
             <select id="employeeRepeatWeekday" class="input"><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option><option value="0">Domingo</option></select>
           </label>
-          <fieldset id="employeeRepeatDaysField" hidden><legend>Dias da semana</legend><div class="flex flex-wrap gap-3 mt-2">
-            <label><input type="checkbox" name="employeeRepeatDays" value="1" checked> Seg</label>
-            <label><input type="checkbox" name="employeeRepeatDays" value="2" checked> Ter</label>
-            <label><input type="checkbox" name="employeeRepeatDays" value="3" checked> Qua</label>
-            <label><input type="checkbox" name="employeeRepeatDays" value="4" checked> Qui</label>
-            <label><input type="checkbox" name="employeeRepeatDays" value="5" checked> Sex</label>
-            <label><input type="checkbox" name="employeeRepeatDays" value="6"> Sáb</label>
-            <label><input type="checkbox" name="employeeRepeatDays" value="0"> Dom</label>
+          <fieldset id="employeeRepeatDaysField" hidden><legend>Dias da semana</legend><div class="weekday-picker">
+            <label><input type="checkbox" name="employeeRepeatDays" value="1" checked><span>Seg</span></label><label><input type="checkbox" name="employeeRepeatDays" value="2" checked><span>Ter</span></label><label><input type="checkbox" name="employeeRepeatDays" value="3" checked><span>Qua</span></label><label><input type="checkbox" name="employeeRepeatDays" value="4" checked><span>Qui</span></label><label><input type="checkbox" name="employeeRepeatDays" value="5" checked><span>Sex</span></label><label><input type="checkbox" name="employeeRepeatDays" value="6"><span>Sáb</span></label><label><input type="checkbox" name="employeeRepeatDays" value="0"><span>Dom</span></label>
           </div></fieldset>
         </div>
-        <div class="mt-5 flex justify-end gap-2">
-          <button type="button" class="closeModal rounded-md border px-3 py-2">Cancelar</button>
-          <button type="submit" class="rounded-md bg-slate-900 px-3 py-2 text-white">Salvar</button>
+        <div class="modal-actions">
+          <button type="button" class="closeModal btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar</button>
         </div>
       </form>
     </div>
 
     <div id="userModal" class="modal hidden">
       <form id="userForm" class="modal-panel">
-        <h2 id="userModalTitle" class="text-lg font-semibold">Novo Usuario</h2>
+        <h2 id="userModalTitle">Novo usuário</h2>
         <input name="id" type="hidden">
         <input name="emailOriginal" type="hidden">
-        <div class="mt-4 grid gap-3">
+        <div class="form-grid">
           <input name="nome" required placeholder="Nome" class="input">
           <input name="email" required type="email" placeholder="E-mail" class="input">
-          <input name="senha" type="password" placeholder="Senha" class="input">
-          <select name="perfil" required class="input">
-            <option>Colaborador</option>
-            <option>Admin</option>
-          </select>
-          <select name="workspace" required class="input workspaceSelect"></select>
+          <input name="senha" type="password" placeholder="Senha" class="input" autocomplete="new-password">
+          <div class="form-row">
+            <select name="perfil" required class="input">
+              <option>Colaborador</option>
+              <option>Admin</option>
+            </select>
+            <select name="workspace" required class="input workspaceSelect"></select>
+          </div>
         </div>
         <fieldset class="analyst-permissions"><legend>Permissões de tarefas</legend>
           <label class="recipient-permission"><input type="checkbox" name="excluirTarefas"><span>Excluir tarefas</span></label>
@@ -477,23 +494,23 @@
           <p>Esta lista vale para criar e encaminhar tarefas, conforme as permissões marcadas acima. Sem seleção, não poderá enviar tarefas para outras pessoas.</p>
           <div id="analystRecipientOptions" class="recipient-options"></div>
         </fieldset>
-        <div class="mt-5 flex justify-end gap-2">
-          <button type="button" class="closeModal rounded-md border px-3 py-2">Cancelar</button>
-          <button class="rounded-md bg-slate-900 px-3 py-2 text-white">Salvar</button>
+        <div class="modal-actions">
+          <button type="button" class="closeModal btn-secondary">Cancelar</button>
+          <button class="btn-primary">Salvar</button>
         </div>
       </form>
     </div>
 
     <div id="workspaceModal" class="modal hidden">
       <form id="workspaceForm" class="modal-panel">
-        <h2 class="text-lg font-semibold">Novo Workspace</h2>
-        <div class="mt-4 grid gap-3">
-          <input name="nome" required placeholder="Nome do workspace" class="input">
-          <textarea name="descricao" placeholder="Descricao" class="input"></textarea>
+        <h2>Novo espaço</h2>
+        <div class="form-grid">
+          <input name="nome" required placeholder="Nome do espaço" class="input">
+          <textarea name="descricao" placeholder="Descrição" class="input"></textarea>
         </div>
-        <div class="mt-5 flex justify-end gap-2">
-          <button type="button" class="closeModal rounded-md border px-3 py-2">Cancelar</button>
-          <button class="rounded-md bg-slate-900 px-3 py-2 text-white">Salvar</button>
+        <div class="modal-actions">
+          <button type="button" class="closeModal btn-secondary">Cancelar</button>
+          <button class="btn-primary">Salvar</button>
         </div>
       </form>
     </div>
@@ -501,8 +518,8 @@
     <div id="detailsModal" class="modal hidden">
       <div class="modal-panel task-details-panel">
         <header class="task-details-header">
-          <div><p class="details-eyebrow">DETALHES DA TAREFA</p><h2 id="detailsTitle"></h2><p id="detailsSender" class="task-sender"></p></div>
-          <button type="button" class="closeModal details-close" aria-label="Fechar detalhes">×</button>
+          <div><p class="details-eyebrow">Detalhes da tarefa</p><h2 id="detailsTitle"></h2><p id="detailsSender" class="task-sender"></p></div>
+          <button type="button" class="closeModal icon-btn" aria-label="Fechar detalhes"><svg class="i"><use href="#i-x"/></svg></button>
         </header>
         <div id="detailsMeta" class="details-meta"></div>
         <div class="details-content-grid">
@@ -510,7 +527,7 @@
             <section class="details-section"><h3>Descrição</h3><p id="detailsDescription"></p></section>
             <section class="details-section"><div class="details-section-heading"><h3>Checklist</h3><span id="detailsChecklistCount"></span></div>
               <div id="checklistList" class="details-list"></div>
-              <form id="checklistForm" class="details-add-item"><input name="titulo" required placeholder="Novo item" aria-label="Novo item do checklist" class="input"><button type="submit" class="btn-primary">Adicionar</button></form>
+              <form id="checklistForm" class="details-add-item"><input name="titulo" required placeholder="Novo item" aria-label="Novo item do checklist" class="input"><button type="submit" class="btn-secondary">Adicionar</button></form>
             </section>
           </div>
           <section class="details-section details-comments"><h3>Comentários</h3>
@@ -519,27 +536,29 @@
           </section>
         </div>
         <details id="detailsHistory" class="details-history"><summary>Histórico de alterações</summary><div id="historyList" class="details-list"></div></details>
-        <footer class="details-footer"><button type="button" class="closeModal btn-secondary">Fechar</button></footer>
+        <footer class="modal-actions"><button type="button" class="closeModal btn-secondary">Fechar</button></footer>
       </div>
     </div>
 
     <div id="forwardTaskModal" class="modal hidden">
       <form id="forwardTaskForm" class="modal-panel">
-        <h2 class="text-lg font-semibold">Encaminhar tarefa</h2>
-        <p class="mt-2 text-sm text-slate-500">A tarefa sairá da sua lista e passará para a pessoa escolhida. Os detalhes e o histórico serão mantidos.</p>
+        <h2>Encaminhar tarefa</h2>
+        <p class="modal-hint">A tarefa sairá da sua lista e passará para a pessoa escolhida. Os detalhes e o histórico serão mantidos.</p>
         <input name="taskId" type="hidden">
-        <label class="field-label mt-4">Novo responsável<select name="recipientId" class="input" required></select></label>
-        <p id="forwardTaskError" class="hidden mt-4 text-red-700" role="alert"></p>
-        <div class="mt-5 flex justify-end gap-2"><button type="button" class="closeModal rounded-md border px-3 py-2">Cancelar</button><button type="submit" class="rounded-md bg-slate-900 px-3 py-2 text-white">Encaminhar</button></div>
+        <label class="field-label">Novo responsável<select name="recipientId" class="input" required></select></label>
+        <p id="forwardTaskError" class="form-error hidden" role="alert"></p>
+        <div class="modal-actions"><button type="button" class="closeModal btn-secondary">Cancelar</button><button type="submit" class="btn-primary">Encaminhar</button></div>
       </form>
     </div>
+
     <div id="notificationPromptModal" class="modal hidden">
-      <div class="modal-panel max-w-md">
-        <h2 class="text-xl font-black">Receber avisos de novas tarefas?</h2>
-        <p class="mt-2 text-sm text-slate-600">Quando uma nova tarefa chegar para voce, a dashboard mostra um aviso e toca um som curto.</p>
-        <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <button id="skipNotificationsBtn" type="button" class="rounded-md border px-4 py-3 text-sm font-bold">Agora nao</button>
-          <button id="allowNotificationsBtn" type="button" class="rounded-md bg-slate-900 px-4 py-3 text-sm font-bold text-white">Permitir avisos</button>
+      <div class="modal-panel modal-narrow">
+        <span class="modal-icon"><svg class="i"><use href="#i-bell"/></svg></span>
+        <h2>Receber avisos de novas tarefas?</h2>
+        <p class="modal-hint">Quando uma nova tarefa chegar para você, o painel mostra um aviso e toca um som curto.</p>
+        <div class="modal-actions">
+          <button id="skipNotificationsBtn" type="button" class="btn-secondary">Agora não</button>
+          <button id="allowNotificationsBtn" type="button" class="btn-primary">Permitir avisos</button>
         </div>
       </div>
     </div>
@@ -547,7 +566,7 @@
     <div id="recurrenceEditModal" class="modal hidden">
       <form id="recurrenceEditForm" class="modal-panel recurrence-editor">
         <h2>Editar repetição</h2>
-        <p>As alterações valem para as próximas tarefas geradas. As tarefas já criadas mantêm seus dados.</p>
+        <p class="modal-hint">As alterações valem para as próximas tarefas geradas. As tarefas já criadas mantêm seus dados.</p>
         <fieldset id="recurrenceEditFields">
           <label class="field-label">Título *<input name="titulo" class="input" required></label>
           <label class="field-label">Descrição<textarea name="descricao" class="input" rows="3"></textarea></label>
@@ -559,29 +578,24 @@
             <label class="field-label">Prioridade<select name="prioridade" class="input"><option value="Baixa">Baixa</option><option value="Media">Média</option><option value="Alta">Alta</option><option value="Urgente">Urgente</option></select></label>
             <label class="field-label">Horário<input name="horarioPrazo" class="input" type="time"></label>
           </div>
-          <fieldset><legend>Dias da semana *</legend><div class="creator-weekdays">
+          <fieldset><legend>Dias da semana *</legend><div class="weekday-picker">
             <label><input name="diasSemana" type="checkbox" value="1"><span>Seg</span></label><label><input name="diasSemana" type="checkbox" value="2"><span>Ter</span></label><label><input name="diasSemana" type="checkbox" value="3"><span>Qua</span></label><label><input name="diasSemana" type="checkbox" value="4"><span>Qui</span></label><label><input name="diasSemana" type="checkbox" value="5"><span>Sex</span></label><label><input name="diasSemana" type="checkbox" value="6"><span>Sáb</span></label><label><input name="diasSemana" type="checkbox" value="0"><span>Dom</span></label>
           </div></fieldset>
-          <div class="recurrence-actions"><button class="closeModal btn-secondary" type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar alterações</button></div>
+          <div class="modal-actions"><button class="closeModal btn-secondary" type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar alterações</button></div>
         </fieldset>
-        <p id="recurrenceEditError" class="creator-error" role="alert"></p>
+        <p id="recurrenceEditError" class="form-error" role="alert"></p>
       </form>
     </div>
-    <div id="toast" class="fixed bottom-4 right-4 hidden rounded-md bg-slate-900 px-4 py-3 text-sm text-white shadow-lg"></div>
-    <script src="/pwa.js?v=20261012-2"></script>
-    <script src="/admin-recurrences.js?v=20261012-2"></script>
-    <script src="/notification-sounds.js?v=20261012-2"></script>
-    <script src="/admin-overview.js?v=20261012-2"></script>
-    <script src="/completion-notifications.js?v=20261014-1"></script>
-    <script src="/app.js?v=20261027-2"></script>
-  <script src="/workspace.js?v=20261012-2"></script>
-  <script src="/task-creator.js?v=20261012-2"></script>
+
+    <div id="toast" class="toast hidden"></div>
+    <script src="/pwa.js?v=20261229-1"></script>
+    <script src="/admin-recurrences.js?v=20261229-1"></script>
+    <script src="/notification-sounds.js?v=20261229-1"></script>
+    <script src="/admin-overview.js?v=20261229-1"></script>
+    <script src="/completion-notifications.js?v=20261229-1"></script>
+    <script src="/app.js?v=20261229-1"></script>
+    <script src="/workspace.js?v=20261229-1"></script>
+    <script src="/task-creator.js?v=20261229-1"></script>
+    <script src="/ui-shell.js?v=20261229-1"></script>
   </body>
 </html>
-
-
-
-
-
-
-

@@ -107,7 +107,7 @@ test('PostgreSQL: migração para dois perfis, permissões, escopo, encaminhamen
   await assert.rejects(context.registerUser({nome:'Inválido',email:'invalid@test',senha:'pw',perfil:'Colaborador',workspace:'Principal',permissoes:{editarTarefas:'sim'}}),/Permissões/);
   assert.equal((await query("SELECT * FROM usuarios WHERE email='invalid@test'")).rowCount,0);
   vm.runInContext("getBearerUser=()=>({email:'ana.nova@test',perfil:'Colaborador'});",context);
-  assert.throws(()=>context.authorizeRpc('createAssignedTask',[data,'other@test'],{}),/proprio usuario/);
+  assert.throws(()=>context.authorizeRpc('createAssignedTask',[data,'other@test'],{}),/pr[oó]prio usu[aá]rio/);
   assert.throws(()=>context.authorizeRpc('updateUser',['col',{}],{}),/Admin/);
   assert.equal(vm.runInContext("rpc.createAdminRequest",context),undefined);
  } finally {await db.close();}

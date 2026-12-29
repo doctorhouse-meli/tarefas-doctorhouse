@@ -32,38 +32,39 @@ document.addEventListener('DOMContentLoaded', () => {
       $('#completionNotificationsBtn').classList.remove('hidden');
       $('#completionNotificationsCount').textContent = items.filter((item) => !item.lida).length;
       $('#completionNotificationsList').innerHTML = items.length ? items.map((item) => `
-        <article class="rounded-md border p-3 ${item.lida ? 'bg-white border-slate-200' : 'bg-sky-50 border-sky-300'}">
-          <button type="button" data-completion-open="${escapeHtml(item.id)}" class="text-left w-full">
-            <strong>${escapeHtml(item.autor)} concluiu: ${escapeHtml(item.titulo)}</strong>
-            <div class="text-sm text-slate-500">${escapeHtml(new Date(item.data_hora).toLocaleString('pt-BR'))}${item.lida ? ' - Lida' : ' - Nao lida'}</div>
-            ${item.obs_conclusao ? `<p class="text-sm whitespace-pre-wrap mt-2">${escapeHtml(item.obs_conclusao)}</p>` : ''}
+        <article class="completion-item ${item.lida ? '' : 'is-unread'}">
+          <button type="button" data-completion-open="${escapeHtml(item.id)}" class="completion-open">
+            ${typeof avatarHtml === 'function' ? avatarHtml(item.autor, 'sm') : ''}
+            <span><strong>${escapeHtml(item.autor)} concluiu: ${escapeHtml(item.titulo)}</strong>
+            <small>${escapeHtml(new Date(item.data_hora).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}${item.lida ? ' · Lida' : ''}</small>
+            ${item.obs_conclusao ? `<em>${escapeHtml(item.obs_conclusao)}</em>` : ''}</span>
           </button>
-          ${item.lida ? '' : `<button type="button" data-completion-read="${escapeHtml(item.id)}" class="btn-secondary mt-2">Marcar como lida</button>`}
-        </article>`).join('') : '<p class="text-slate-500">Nenhuma conclusao registrada.</p>';
+          ${item.lida ? '' : `<button type="button" data-completion-read="${escapeHtml(item.id)}" class="text-button">Marcar como lida</button>`}
+        </article>`).join('') : '<p class="details-empty">Nenhuma conclusão registrada hoje.</p>';
       $$('[data-completion-open]').forEach((button) => button.addEventListener('click', async () => {
         try {
           const item = completionNotifications.find((entry) => entry.id === button.dataset.completionOpen);
           const data = await callServer('getAdminDashboardData');
           const task = data.tasks.find((entry) => entry.id === item.task_id);
-          if (!task) throw new Error('Tarefa nao encontrada.');
+          if (!task) throw new Error('Tarefa não encontrada.');
           await openTaskDetails(task);
           await callServer('markCompletionRead', item.id, email);
           await refreshCompletionNotifications();
-        } catch (error) { showTaskAlert('Nao foi possivel abrir a tarefa', error.message); }
+        } catch (error) { showTaskAlert('Não foi possível abrir a tarefa', error.message); }
       }));
       $$('[data-completion-read]').forEach((button) => button.addEventListener('click', async () => {
         try {
           await callServer('markCompletionRead', button.dataset.completionRead, email);
           await refreshCompletionNotifications();
-        } catch (error) { showTaskAlert('Nao foi possivel marcar como lida', error.message); }
+        } catch (error) { showTaskAlert('Não foi possível marcar como lida', error.message); }
       }));
       if (fresh.length) {
-        startTitleAlert('Tarefa concluida!');
-        showTaskAlert('Tarefa concluida', `${fresh[0].autor}: ${fresh[0].titulo}. Veja em Conclusoes.`);
+        startTitleAlert('Tarefa concluída!');
+        showTaskAlert('Tarefa concluída', `${fresh[0].autor}: ${fresh[0].titulo}. Veja no sino de conclusões.`);
         playNotificationSound();
-        showBrowserStatusNotification('Tarefa concluida', `${fresh[0].autor}: ${fresh[0].titulo}`, `conclusao-${fresh[0].id}`);
+        showBrowserStatusNotification('Tarefa concluída', `${fresh[0].autor}: ${fresh[0].titulo}`, `conclusao-${fresh[0].id}`);
       }
-    } catch (error) { console.log('Falha ao carregar conclusoes.', error); }
+    } catch (error) { console.log('Falha ao carregar conclusões.', error); }
     finally { completionPollBusy = false; }
   }
 

@@ -89,7 +89,7 @@ function normalizeEmail(email) {
 function requireFields(data, fields) {
   fields.forEach((field) => {
     if (data[field] === undefined || data[field] === null || String(data[field]).trim() === '') {
-      throw new Error(`Campo obrigatorio: ${field}`);
+      throw new Error(`Campo obrigatório: ${field}`);
     }
   });
 }
@@ -140,7 +140,7 @@ function normalizeTime(value) {
   const time = String(value || '').trim();
   if (!time) return null;
   const match = time.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
-  if (!match) throw new Error('Horario invalido. Use HH:MM.');
+  if (!match) throw new Error('Horário inválido. Use HH:MM.');
   return `${match[1]}:${match[2]}`;
 }
 
@@ -310,7 +310,7 @@ async function addHistory(taskId, authorEmail, action, details = '') {
 
 async function ensureWorkspaceExists(workspace) {
   const result = await query('SELECT 1 FROM workspaces WHERE nome = $1 AND ativo = TRUE', [workspace]);
-  if (!result.rowCount) throw new Error('Workspace invalido. Cadastre o workspace antes de usar.');
+  if (!result.rowCount) throw new Error('Espaço inválido. Cadastre o espaço antes de usar.');
 }
 
 async function getUserByEmail(email) {
@@ -320,7 +320,7 @@ async function getUserByEmail(email) {
 
 async function getTaskForUser(taskId, userEmail) {
   const result = await query('SELECT * FROM tarefas WHERE id = $1 AND atribuido_para = $2', [taskId, normalizeEmail(userEmail)]);
-  if (!result.rowCount) throw new Error('Tarefa nao encontrada para este usuario.');
+  if (!result.rowCount) throw new Error('Tarefa não encontrada para este usuário.');
   return result.rows[0];
 }
 
@@ -329,7 +329,7 @@ async function getTaskForParticipant(taskId, userEmail) {
     'SELECT * FROM tarefas WHERE id = $1 AND (atribuido_para = $2 OR solicitado_por = $2)',
     [taskId, normalizeEmail(userEmail)],
   );
-  if (!result.rowCount) throw new Error('Tarefa nao encontrada para este usuario.');
+  if (!result.rowCount) throw new Error('Tarefa não encontrada para este usuário.');
   return result.rows[0];
 }
 
@@ -380,7 +380,7 @@ export async function updateUser(userId, userData) {
   await ensureWorkspaceExists(userData.workspace);
 
   const current = await query('SELECT * FROM usuarios WHERE id = $1', [userId]);
-  if (!current.rowCount) throw new Error('Usuario nao encontrado.');
+  if (!current.rowCount) throw new Error('Usuário não encontrado.');
 
   const oldEmail = normalizeEmail(current.rows[0].email);
   const newEmail = normalizeEmail(userData.email);
@@ -429,7 +429,7 @@ export async function updateUser(userId, userData) {
   } catch (error) {
     await client.query('ROLLBACK');
     if (String(error.message || '').includes('duplicate key')) {
-      throw new Error('Este e-mail ja esta em uso por outro usuario.');
+      throw new Error('Este e-mail já está em uso por outro usuário.');
     }
     throw error;
   } finally {
@@ -441,17 +441,17 @@ export async function deleteUser(userId, requesterEmail) {
   requireFields({ userId, requesterEmail }, ['userId', 'requesterEmail']);
 
   const current = await query('SELECT * FROM usuarios WHERE id = $1', [userId]);
-  if (!current.rowCount) throw new Error('Usuario nao encontrado.');
+  if (!current.rowCount) throw new Error('Usuário não encontrado.');
 
   const user = current.rows[0];
   if (normalizeEmail(user.email) === normalizeEmail(requesterEmail)) {
-    throw new Error('Voce nao pode excluir o proprio usuario logado.');
+    throw new Error('Você não pode excluir o próprio usuário conectado.');
   }
 
   if (user.perfil === 'Admin') {
     const admins = await query('SELECT COUNT(*)::int AS total FROM usuarios WHERE perfil = $1', ['Admin']);
     if (Number(admins.rows[0].total || 0) <= 1) {
-      throw new Error('Nao e possivel excluir o ultimo Admin.');
+      throw new Error('Não é possível excluir o último Admin.');
     }
   }
 
@@ -474,7 +474,7 @@ export async function createTask(taskData) {
   requireFields(taskData, ['workspace', 'titulo', 'prioridade', 'dataPrazo', 'atribuidoPara']);
   await ensureWorkspaceExists(taskData.workspace);
   const assignedUser = await getUserByEmail(taskData.atribuidoPara);
-  if (!assignedUser) throw new Error('Responsavel nao encontrado.');
+  if (!assignedUser) throw new Error('Responsável não encontrado.');
   const status = taskData.status || 'Pendente';
   const result = await query(
     `INSERT INTO tarefas
@@ -503,7 +503,7 @@ export async function createTask(taskData) {
 
 export async function createEmployeeTask(taskData, userEmail) {
   const user = await getUserByEmail(userEmail);
-  if (!user) throw new Error('Usuario nao encontrado.');
+  if (!user) throw new Error('Usuário não encontrado.');
   return createTask({
     ...taskData,
     workspace: user.workspace,
@@ -543,9 +543,9 @@ export async function updateTask(taskId, taskData) {
   requireFields(taskData, ['workspace', 'titulo', 'prioridade', 'dataPrazo', 'status', 'atribuidoPara']);
   await ensureWorkspaceExists(taskData.workspace);
   const assignedUser = await getUserByEmail(taskData.atribuidoPara);
-  if (!assignedUser) throw new Error('Responsavel nao encontrado.');
+  if (!assignedUser) throw new Error('Responsável não encontrado.');
   const current = await query('SELECT * FROM tarefas WHERE id = $1', [taskId]);
-  if (!current.rowCount) throw new Error('Tarefa nao encontrada.');
+  if (!current.rowCount) throw new Error('Tarefa não encontrada.');
   const completedAt = taskData.status === 'Concluida'
     ? (current.rows[0].data_conclusao || new Date())
     : null;
@@ -590,11 +590,11 @@ export async function updateOwnTask(taskId, data, userEmail) {
 
 export async function deleteTask(taskId) {
   const current = await query('SELECT * FROM tarefas WHERE id = $1', [taskId]);
-  if (!current.rowCount) throw new Error('Tarefa nao encontrada.');
+  if (!current.rowCount) throw new Error('Tarefa não encontrada.');
   await markDailyTaskAsIgnored(current.rows[0]);
 
   const result = await query('DELETE FROM tarefas WHERE id = $1 RETURNING *', [taskId]);
-  if (!result.rowCount) throw new Error('Tarefa nao encontrada.');
+  if (!result.rowCount) throw new Error('Tarefa não encontrada.');
   return { deleted: true };
 }
 
@@ -626,7 +626,7 @@ export async function getEmployeeTasks(userEmail) {
 
 export async function getSentTasks(userEmail) {
   const user = await getUserByEmail(userEmail);
-  if (!user) throw new Error('Usuario nao encontrado.');
+  if (!user) throw new Error('Usuário não encontrado.');
   const result = await query(
     `SELECT t.*,COALESCE(u.nome,t.criado_por_nome) AS criado_por_nome,recipient.nome AS atribuido_para_nome
      FROM tarefas t LEFT JOIN usuarios u ON u.email=t.criado_por
@@ -713,7 +713,7 @@ export async function createDailyTemplate(templateData) {
   requireFields(templateData, ['workspace', 'titulo', 'prioridade', 'atribuidoPara']);
   await ensureWorkspaceExists(templateData.workspace);
   const assignedUser = await getUserByEmail(templateData.atribuidoPara);
-  if (!assignedUser) throw new Error('Responsavel nao encontrado.');
+  if (!assignedUser) throw new Error('Responsável não encontrado.');
   const result = await query(
     `INSERT INTO templates_diarios
       (id, workspace, titulo, descricao, prioridade, atribuido_para, horario_prazo, dias_semana, criado_por)
@@ -767,7 +767,7 @@ export async function getEmployeeDailyTemplates(userEmail) {
 
 export async function createEmployeeDailyTemplate(templateData, userEmail) {
   const user = await getUserByEmail(userEmail);
-  if (!user) throw new Error('Usuario nao encontrado.');
+  if (!user) throw new Error('Usuário não encontrado.');
   if (user.perfil !== 'Admin' && user.permissoes?.criarTarefasRepetitivas !== true) {
     throw new Error('Seu cadastro não permite criar tarefas repetitivas.');
   }
@@ -800,7 +800,7 @@ export async function deleteEmployeeDailyTemplate(templateId, userEmail) {
     'DELETE FROM templates_diarios WHERE id = $1 AND atribuido_para = $2 RETURNING *',
     [templateId, normalizeEmail(userEmail)],
   );
-  if (!result.rowCount) throw new Error('Modelo diario nao encontrado para este usuario.');
+  if (!result.rowCount) throw new Error('Modelo diário não encontrado para este usuário.');
   return { deleted: true };
 }
 
@@ -972,7 +972,7 @@ export async function updateChecklistItem(itemId, done, userEmail) {
     [itemId],
   );
   if (!item.rowCount || normalizeEmail(item.rows[0].atribuido_para) !== normalizeEmail(userEmail)) {
-    throw new Error('Subtarefa nao encontrada para este usuario.');
+    throw new Error('Subtarefa não encontrada para este usuário.');
   }
   const result = await query(
     `UPDATE checklist
@@ -994,7 +994,7 @@ export async function deleteChecklistItem(itemId, userEmail) {
     [itemId],
   );
   if (!item.rowCount || normalizeEmail(item.rows[0].atribuido_para) !== normalizeEmail(userEmail)) {
-    throw new Error('Subtarefa nao encontrada para este usuario.');
+    throw new Error('Subtarefa não encontrada para este usuário.');
   }
   await query('DELETE FROM checklist WHERE id = $1', [itemId]);
   await addHistory(item.rows[0].task_id, userEmail, 'Excluiu subtarefa', item.rows[0].titulo);
@@ -1114,7 +1114,7 @@ function authorizeRpc(functionName, args, req) {
   }
   const index = emailArgIndex[functionName];
   if (index !== undefined && user.perfil !== 'Admin' && normalizeEmail(args[index]) !== normalizeEmail(user.email)) {
-    throw new Error('Voce so pode acessar dados do proprio usuario.');
+    throw new Error('Você só pode acessar dados do próprio usuário.');
   }
   if (['getAllowedTaskRecipients', 'createAssignedTask'].includes(functionName) && normalizeEmail(args[emailArgIndex[functionName]]) !== normalizeEmail(user.email)) {
     throw new Error('Usuário inválido.');
@@ -1166,7 +1166,7 @@ export function createApp() {
     try {
       await init();
       const fn = rpc[req.params.functionName];
-      if (!fn) throw new Error('Funcao nao encontrada.');
+      if (!fn) throw new Error('Função não encontrada.');
       const args = req.body.args || [];
       authorizeRpc(req.params.functionName, args, req);
       const actor=req.params.functionName!=='loginUser' ? await authorizeTaskOperation(query,req.params.functionName,args,getBearerUser(req),adminOnly) : null;

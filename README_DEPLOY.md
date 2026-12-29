@@ -37,6 +37,7 @@ Recomendado para sua empresa:
 ```text
 DATABASE_URL=${{Postgres.DATABASE_URL}}
 SESSION_SECRET=uma_frase_grande_secreta_para_assinar_login
+# Opcional: sem ela, o servidor gera uma chave e guarda no banco (app_settings).
 ```
 
 7. O start command ja esta no `railway.json`:
@@ -80,7 +81,9 @@ Depois entre no painel e cadastre seus colaboradores.
 ## Arquivos principais
 
 - `public/index.html`: tela.
-- `public/styles.css`: estilos.
+- `public/app.css`: estilos (tema claro/escuro, celular).
+- `public/vendor/tailwind.css`: Tailwind compilado (`pnpm run build:css`).
+- `public/ui-shell.js`: cabeçalho, atalhos, visões, adição rápida e ações em lote.
 - `public/app.js`: interacoes do painel.
 - `src/server.js`: API e regras de negocio.
 - `src/db.js`: banco PostgreSQL e criacao das tabelas.
@@ -106,7 +109,7 @@ Ao alterar o e-mail/login, o sistema tambem atualiza as tarefas, modelos diarios
 
 Perfil `Solicitante`: funciona como colaborador, mas tambem pode enviar um pedido/tarefa para um admin quando precisar de liberacao ou ajuda para concluir uma tarefa.
 
-O usuario inicial `admin@empresa.com` so e criado quando o banco ainda nao tem usuarios. Se voce ja tiver outro admin cadastrado, o sistema remove automaticamente esse usuario padrao quando ele ainda estiver com nome `Administrador` e senha `123456`.
+O usuário inicial `admin@empresa.com` só é criado quando o banco ainda não tem usuários. Se você já tiver outro admin cadastrado, o sistema remove automaticamente esse usuário padrão quando ele ainda estiver com nome `Administrador` e senha `123456`. Troque essa senha logo após o primeiro acesso.
 
 ## Migracao dos dados antigos
 

@@ -7,8 +7,9 @@
     "start": "node src/server.js",
     "cron:daily": "node src/cron.js",
     "import:sheets": "node src/importSheets.js data/sheets-export.json",
-    "check": "node --check src/server.js && node --check src/permissions.js && node --check src/cron.js && node --check src/importSheets.js && node --check src/push.js && node --check public/pwa.js && node --check public/sw.js && node --check public/app.js && node --check public/admin-overview.js",
-    "test": "node --test tests/*.test.js"
+    "check": "node --check src/server.js && node --check src/permissions.js && node --check src/cron.js && node --check src/importSheets.js && node --check src/push.js && node --check public/pwa.js && node --check public/sw.js && node --check public/app.js && node --check public/admin-overview.js && node --check public/workspace.js && node --check public/ui-shell.js && node --check public/completion-notifications.js && node --check public/task-creator.js",
+    "test": "node --test tests/*.test.js",
+    "build:css": "tailwindcss -c tailwind.config.cjs -i src/styles/tailwind.css -o public/vendor/tailwind.css --minify"
   },
   "engines": {
     "node": ">=20"
@@ -19,6 +20,7 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.8"
+    "@electric-sql/pglite": "^0.5.8",
+    "tailwindcss": "3.4.17"
   }
 }

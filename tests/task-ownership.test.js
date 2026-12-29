@@ -55,7 +55,7 @@ test('PostgreSQL: creator provenance, legacy backfill and guarded full editing',
 test('RPC uses signed identity, rejects impersonation and retains admin-only editing',()=>{
   const s=server(async()=>{});
   vm.runInContext("getBearerUser=()=>({email:'self@test',perfil:'Colaborador'});",s);
-  assert.throws(()=>s.authorizeRpc('updateOwnTask',['id',{},'other@test'],{}),/proprio usuario/);
+  assert.throws(()=>s.authorizeRpc('updateOwnTask',['id',{},'other@test'],{}),/pr[oó]prio usu[aá]rio/);
   assert.throws(()=>s.authorizeRpc('updateTask',['id',{}],{}),/Admin/);
   const selfArgs=['id',{criadoPor:'self@test'},'self@test'];s.authorizeRpc('updateOwnTask',selfArgs,{});assert.equal(selfArgs[2],'self@test');
   vm.runInContext("getBearerUser=()=>({email:'admin@test',perfil:'Admin'});",s);
