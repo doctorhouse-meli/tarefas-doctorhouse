@@ -32,7 +32,7 @@ test('PostgreSQL: creator provenance, legacy backfill and guarded full editing',
     };
     await initTaskOwnership(query);await initTaskOwnership(query);
     const s=server(query);
-    vm.runInContext("ensureWorkspaceExists=async()=>{};getUserByEmail=async email=>({email,workspace:'Equipe'});",s);
+    vm.runInContext("ensureWorkspaceExists=async()=>{};getUserByEmail=async email=>({email,workspace:'Equipe',perfil:'Colaborador',permissoes:{criarTarefasRepetitivas:true}});",s);
     const data={titulo:'Revisado',descricao:'Novas instruções',prioridade:'Alta',dataPrazo:'2026-10-20',horarioPrazo:'14:30',status:'Concluida',obsConclusao:'Pronto',criadoPor:'admin@test',atribuidoPara:'admin@test',workspace:'Outro'};
     const saved=await s.updateOwnTask('legacy',data,'self@test');
     assert.equal(saved.titulo,'Revisado');assert.equal(saved.descricao,data.descricao);assert.equal(saved.horarioPrazo,'14:30');
@@ -55,7 +55,7 @@ test('PostgreSQL: creator provenance, legacy backfill and guarded full editing',
 test('RPC uses signed identity, rejects impersonation and retains admin-only editing',()=>{
   const s=server(async()=>{});
   vm.runInContext("getBearerUser=()=>({email:'self@test',perfil:'Colaborador'});",s);
-  assert.throws(()=>s.authorizeRpc('updateOwnTask',['id',{},'other@test'],{}),/proprio usuario/);
+  assert.throws(()=>s.authorizeRpc('updateOwnTask',['id',{},'other@test'],{}),/pr[oó]prio usu[aá]rio/);
   assert.throws(()=>s.authorizeRpc('updateTask',['id',{}],{}),/Admin/);
   const selfArgs=['id',{criadoPor:'self@test'},'self@test'];s.authorizeRpc('updateOwnTask',selfArgs,{});assert.equal(selfArgs[2],'self@test');
   vm.runInContext("getBearerUser=()=>({email:'admin@test',perfil:'Admin'});",s);

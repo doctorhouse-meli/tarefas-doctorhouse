@@ -22,6 +22,8 @@ let currentUser = null;
   let recipientLoadVersion = 0;
   let forwardingTask = false;
   let adminDefaultFilterApplied = false;
+  let adminSelectedTaskIds = new Set();
+  let adminVisibleTasks = [];
   let audioContext = null;
   let originalPageTitle = document.title || 'Dashboard de Tarefas';
   let originalFaviconHref = '';
@@ -74,7 +76,7 @@ let currentUser = null;
       sessionStorage.setItem(NOTIFICATION_PROMPT_KEY, 'true');
       if (permission === 'granted') localStorage.setItem(NOTIFICATION_PROMPT_KEY, 'true');
       closeModals();
-      showTaskAlert('Notificacoes ativadas', 'Quando uma tarefa nova chegar, voce vai ver este aviso e ouvir um som.');
+      showTaskAlert('Notificações ativadas', 'Quando uma tarefa nova chegar, você vai ver este aviso e ouvir um som.');
     });
     $('#skipNotificationsBtn').addEventListener('click', () => {
       sessionStorage.setItem(NOTIFICATION_PROMPT_KEY, 'true');
@@ -141,10 +143,11 @@ let currentUser = null;
       const senha = $('#loginPassword').value;
       currentUser = await callServer('loginUser', email, senha);
       authToken = currentUser.token || '';
-      saveSessionLogin(email, senha);
+      saveSessionLogin(email);
+      $('#loginPassword').value = '';
       await enterDashboard();
     } catch (error) {
-      errorBox.textContent = error.message || 'Nao foi possivel entrar.';
+      errorBox.textContent = error.message || 'Não foi possível entrar.';
       errorBox.classList.remove('hidden');
     }
   }
@@ -171,7 +174,8 @@ let currentUser = null;
   async function initializeAuth() {
     if (typeof pwaRestoreSession === 'function' && await pwaRestoreSession()) return;
     const savedLogin = getSessionLogin();
-    if (!savedLogin || !savedLogin.email || !savedLogin.senha) {
+    if (!savedLogin || !savedLogin.token) {
+      clearSessionLogin();
       showLogin();
       return;
     }
@@ -180,20 +184,18 @@ let currentUser = null;
   }
 
   async function tryAutoLogin(savedLogin) {
-    if (!savedLogin || !savedLogin.email || !savedLogin.senha) return;
-
-    $('#loginEmail').value = savedLogin.email;
-    $('#loginPassword').value = savedLogin.senha;
-
+    if (!savedLogin || !savedLogin.token) return;
+    authToken = savedLogin.token;
     try {
-      currentUser = await callServer('loginUser', savedLogin.email, savedLogin.senha);
-      authToken = currentUser.token || '';
-      if (typeof pwaSaveSession === 'function') pwaSaveSession(authToken);
+      const response = await fetch('/api/pwa/session', { headers: { Authorization: 'Bearer ' + authToken } });
+      if (!response.ok) throw new Error('Sessão expirada.');
+      currentUser = { ...(await response.json()), token: authToken };
       await enterDashboard();
     } catch (error) {
+      authToken = '';
       clearSessionLogin();
       showLogin();
-      showToast('Sessao expirada. Entre novamente.');
+      showToast('Sessão expirada. Entre novamente.');
     }
   }
 
@@ -209,7 +211,7 @@ let currentUser = null;
     $('#loginView').classList.add('hidden');
     $('#loginView').classList.remove('flex');
     $('#dashboardView').classList.remove('hidden');
-    $('#userInfo').textContent = `${currentUser.nome} - ${currentUser.perfil} - ${currentUser.workspace}`;
+    renderUserChip();
     clearTitleAlert();
     unlockNotificationSound();
 
@@ -224,13 +226,14 @@ let currentUser = null;
     if (typeof pwaRefresh === 'function') void pwaRefresh();
   }
 
-  function saveSessionLogin(email, senha) {
+  // Guarda apenas o token assinado da sessão, nunca a senha.
+  function saveSessionLogin(email) {
     if (typeof pwaStandalone === 'function' && pwaStandalone()) {
       clearSessionLogin(); pwaSaveSession(authToken); return;
     }
     const login = {
       email,
-      senha,
+      token: authToken,
       savedAt: new Date().toISOString(),
     };
     const serialized = JSON.stringify(login);
@@ -256,7 +259,7 @@ let currentUser = null;
   }
 
   function setSessionCookie(name, value) {
-    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; SameSite=Lax`;
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; SameSite=Strict${location.protocol === 'https:' ? '; Secure' : ''}`;
   }
 
   function getCookie(name) {
@@ -288,7 +291,7 @@ let currentUser = null;
     renderAdminTodayPanel();
     renderAdminSelects();
     if (!adminDefaultFilterApplied) {
-      $('#filterStatus').value = 'Pendente';
+      $('#filterStatus').value = '__open';
       adminDefaultFilterApplied = true;
     }
     renderAdminTasks();
@@ -341,10 +344,7 @@ let currentUser = null;
   }
 
   function renderAdminStats() {
-    $('#statPendente').textContent = adminData.stats.pendentes || 0;
-    $('#statAndamento').textContent = adminData.stats.emAndamento || 0;
-    $('#statConcluida').textContent = adminData.stats.concluidas || 0;
-    $('#statTotal').textContent = adminData.stats.total || 0;
+    // Os indicadores são calculados em renderAdminTodayPanel, conforme o responsável escolhido.
   }
 
   function renderAdminTodayPanel() {
@@ -353,10 +353,25 @@ let currentUser = null;
     select.innerHTML = '<option value="">Toda a equipe</option>' + (adminData.usuarios || []).map(user => '<option value="'+escapeHtml(user.email)+'">'+escapeHtml(user.nome || user.email)+'</option>').join('');
     setSelectValueIfExists(select, selected);
     const panel = buildManagementOverview(adminData.tasks || [], select.value);
-    $('#statPendente').textContent = panel.pendingCount;
-    $('#statAndamento').textContent = panel.progressCount;
-    $('#statConcluida').textContent = panel.completed.length;
-    $('#statTotal').textContent = panel.total;
+    renderOverviewPeople(select.value);
+    const today = toDateKey(new Date());
+    const dueToday = panel.pending.filter(task => task.dataPrazo === today);
+    const doneToday = panel.completed.filter(task => task.dataConclusaoKey === today);
+    const doing = panel.pending.filter(task => task.status === 'Em Andamento').concat(panel.overdue.filter(task => task.status === 'Em Andamento'));
+    const people = new Set(doing.map(task => task.atribuidoPara)).size;
+    const nextTime = dueToday.map(task => task.horarioPrazo).filter(Boolean).sort()[0];
+    const openToday = doneToday.length + panel.overdue.length + dueToday.length;
+    setText('#statAtrasadas', panel.overdue.length);
+    setText('#statAtrasadasHint', panel.overdue.length ? 'Precisam de ação agora' : 'Nenhum prazo vencido');
+    setText('#statHoje', dueToday.length);
+    setText('#statHojeHint', nextTime ? 'Próximo prazo às ' + nextTime : dueToday.length ? 'Sem horário definido' : 'Nada vence hoje');
+    setText('#statAndamento', panel.progressCount);
+    setText('#statAndamentoHint', people ? people + (people === 1 ? ' pessoa trabalhando' : ' pessoas trabalhando') : 'Ninguém iniciou ainda');
+    setText('#statConcluida', doneToday.length);
+    setText('#statTotal', openToday);
+    const progress = $('#statProgress');
+    if (progress) progress.style.width = (openToday ? Math.round(doneToday.length / openToday * 100) : 0) + '%';
+    $('.kpi-alert')?.classList.toggle('is-calm', !panel.overdue.length);
     for (const [listId, countId, tasks, empty] of [
       ['adminTodayOverdue','adminTodayOverdueCount',panel.overdue,'Nenhuma tarefa atrasada.'],
       ['adminTodayDue','adminTodayDueCount',panel.pending,'Nenhuma pendência dentro do prazo.'],
@@ -372,6 +387,23 @@ let currentUser = null;
     }
   }
 
+  function setText(selector, value) {
+    const element = $(selector);
+    if (element) element.textContent = value;
+  }
+
+  function renderOverviewPeople(selected) {
+    const container = $('#overviewPeople');
+    if (!container) return;
+    const people = (adminData.usuarios || []).filter(user => (adminData.tasks || []).some(task => normalizeEmailClient(task.atribuidoPara) === normalizeEmailClient(user.email)));
+    container.innerHTML = '<button type="button" class="person-chip'+(!selected ? ' is-active' : '')+'" data-person="" aria-pressed="'+!selected+'">Toda a equipe</button>' +
+      people.map(user => '<button type="button" class="person-chip'+(selected === user.email ? ' is-active' : '')+'" data-person="'+escapeHtml(user.email)+'" aria-pressed="'+(selected === user.email)+'">'+avatarHtml(user.nome || user.email, 'xs')+escapeHtml(String(user.nome || user.email).split(' ')[0])+'</button>').join('');
+    container.querySelectorAll('[data-person]').forEach(button => button.addEventListener('click', () => {
+      $('#overviewEmployee').value = button.dataset.person;
+      renderAdminTodayPanel();
+    }));
+  }
+
   function openOverviewTask(taskId) {
     const task = adminData.tasks.find(task => task.id === taskId);
     if (!task) return;
@@ -381,12 +413,14 @@ let currentUser = null;
 
   function renderAdminTodayTask(task, latest = false) {
     const completed = task.status === 'Concluida';
+    const person = getUserLabelByEmail(task.atribuidoPara);
+    const due = completed
+      ? '<span class="due-chip done">'+icon('check')+escapeHtml(task.dataConclusao ? 'Concluída ' + task.dataConclusao : 'Concluída')+'</span>'
+      : dueChip(task);
     return '<button type="button" class="management-task'+(latest ? ' latest-completion' : '')+'" data-overview-task="'+escapeHtml(task.id)+'">'+
-      (latest ? '<span class="latest-label">✓ Última entrega</span>' : '')+
-      '<strong>'+escapeHtml(task.titulo)+'</strong><span class="management-person">'+escapeHtml(getUserLabelByEmail(task.atribuidoPara))+'</span>'+
-      '<span class="management-date">Enviada por: '+escapeHtml(taskSenderName(task))+'</span>'+
-      '<span class="management-date">'+escapeHtml(completed ? 'Concluída: '+(task.dataConclusao || 'data não registrada') : 'Prazo: '+formatTaskSchedule(task))+'</span>'+
-      '<span class="management-task-footer">'+statusBadge(task.status)+'<span>Abrir tarefa →</span></span></button>';
+      '<strong>'+escapeHtml(task.titulo)+'</strong>'+
+      '<span class="management-task-footer">'+due+(completed ? '' : priorityBadge(task.prioridade))+(task.status === 'Em Andamento' ? statusBadge(task.status) : '')+
+      '<span class="management-person" title="'+escapeHtml(person)+'">'+avatarHtml(person, 'sm')+'<span class="sr-only">'+escapeHtml(person)+'</span></span></span></button>';
   }
 
   function renderAdminSelects() {
@@ -435,7 +469,7 @@ let currentUser = null;
   }
 
   function formatUserOptionLabel(user) {
-    return `${user.nome || user.email} - ${user.perfil || 'Usuario'}`;
+    return `${user.nome || user.email} · ${user.perfil || 'Usuário'}`;
   }
 
   function getUserLabelByEmail(email) {
@@ -457,37 +491,43 @@ let currentUser = null;
     const tasks = sortAdminTasks(adminData.tasks).filter((task) => {
       const matchesEmployee = !employee || task.atribuidoPara === employee;
       const matchesWorkspace = !workspace || task.workspace === workspace;
-      const matchesStatus = !status || task.status === status;
+      const matchesStatus = !status || (status === '__open' ? task.status !== 'Concluida' : task.status === status);
       return matchesEmployee && matchesWorkspace && matchesStatus && matchesTaskSearch(task, $('#adminSearch').value);
     });
+    adminVisibleTasks = tasks;
+    const visibleIds = new Set(tasks.map(task => task.id));
+    for (const id of Array.from(adminSelectedTaskIds)) if (!visibleIds.has(id)) adminSelectedTaskIds.delete(id);
+    setText('#adminTaskCount', tasks.length + (tasks.length === 1 ? ' tarefa' : ' tarefas'));
+    const canEdit = hasTaskPermission('editarTarefas');
+    const canDelete = hasTaskPermission('excluirTarefas');
 
-    $('#adminTaskRows').innerHTML = tasks.map((task) => `
-      <tr data-task-row="${escapeHtml(task.id)}">
-        <td data-label="Tarefa" class="px-4 py-3">
-          <div class="font-black text-slate-900">${escapeHtml(task.titulo)}</div>
-          <div class="text-xs text-slate-500">${escapeHtml(task.workspace || '')}</div><div class="task-sender">Enviada por: ${escapeHtml(taskSenderName(task))}</div>
-          ${task.obsConclusao ? `<div class="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">Obs ao concluir: ${escapeHtml(task.obsConclusao)}</div>` : ''}
+    $('#adminTaskRows').innerHTML = tasks.map((task) => {
+      const id = escapeHtml(task.id);
+      const person = getUserLabelByEmail(task.atribuidoPara);
+      const done = task.status === 'Concluida';
+      return `
+      <tr data-task-row="${id}" class="${adminSelectedTaskIds.has(task.id) ? 'is-selected' : ''}">
+        <td class="col-check"><input type="checkbox" class="taskSelect" data-task-id="${id}" aria-label="Selecionar ${escapeHtml(task.titulo)}" ${adminSelectedTaskIds.has(task.id) ? 'checked' : ''}></td>
+        <td data-label="Tarefa">
+          <button type="button" class="adminDetailsBtn cell-title" data-task-id="${id}">${escapeHtml(task.titulo)}</button>
+          <div class="cell-sub">${task.tipo === 'Diaria' ? icon('repeat') + 'Diária · ' : ''}${escapeHtml(task.workspace || '')} · Enviada por ${escapeHtml(taskSenderName(task))}</div>
+          ${task.obsConclusao ? `<div class="cell-note">Obs. ao concluir: ${escapeHtml(task.obsConclusao)}</div>` : ''}
         </td>
-        <td data-label="Responsável" class="px-4 py-3">
-          <div class="font-bold text-slate-800">${escapeHtml(getUserLabelByEmail(task.atribuidoPara))}</div>
-          <div class="text-xs text-slate-400">${escapeHtml(task.atribuidoPara || '')}</div>
+        <td data-label="Responsável"><span class="cell-person">${avatarHtml(person, 'sm')}<span>${escapeHtml(person)}</span></span></td>
+        <td data-label="Prioridade">${priorityBadge(task.prioridade)}</td>
+        <td data-label="Prazo">${done ? `<span class="due-chip done">${icon('check')}${escapeHtml(task.dataConclusao || 'Concluída')}</span>` : dueChip(task)}</td>
+        <td data-label="Status">${statusBadge(task.status)}</td>
+        <td class="col-actions">
+          <details class="task-menu"><summary aria-label="Ações: ${escapeHtml(task.titulo)}" title="Mais ações">${icon('more')}</summary><div class="task-menu-popover">
+            <button type="button" class="adminDetailsBtn employee-action-btn" data-task-id="${id}">Ver detalhes</button>
+            ${canEdit ? `<button type="button" class="editTaskBtn employee-action-btn" data-task-id="${id}">Editar</button>` : ''}
+            ${canDelete ? `<button type="button" class="deleteTaskBtn employee-action-btn is-danger" data-task-id="${id}">Excluir</button>` : ''}
+          </div></details>
         </td>
-        <td data-label="Prioridade" class="px-4 py-3">${priorityBadge(task.prioridade)}</td>
-        <td data-label="Prazo" class="px-4 py-3">${escapeHtml(formatTaskSchedule(task))}</td>
-        <td data-label="Concluída em" class="px-4 py-3">${escapeHtml(task.status === 'Concluida' ? (task.dataConclusao || 'Não registrada') : '—')}</td>
-        <td data-label="Status" class="px-4 py-3">${statusBadge(task.status)}</td>
-        <td data-label="Tipo" class="px-4 py-3">${escapeHtml(task.tipo)}</td>
-        <td data-label="Ações" class="px-4 py-3">
-          <div class="flex justify-end gap-2">
-            <button class="adminDetailsBtn row-btn" data-task-id="${escapeHtml(task.id)}">Detalhes</button>
-${hasTaskPermission('editarTarefas') ? `<button class="editTaskBtn row-btn" data-task-id="${escapeHtml(task.id)}">Editar</button>` : ''}
-${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn row-btn-danger" data-task-id="${escapeHtml(task.id)}">Excluir</button>` : ''}
-          </div>
-        </td>
-      </tr>
-    `).join('') || `
-      <tr>
-        <td colspan="8" class="px-4 py-8 text-center text-sm font-medium text-slate-500">Nenhuma tarefa encontrada com os filtros atuais.</td>
+      </tr>`;
+    }).join('') || `
+      <tr class="empty-row">
+        <td colspan="7"><div class="empty-state compact"><h3>Nenhuma tarefa encontrada</h3><p>Ajuste a busca ou os filtros.</p></div></td>
       </tr>
     `;
 
@@ -500,30 +540,54 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     $$('.deleteTaskBtn').forEach((button) => {
       button.addEventListener('click', () => handleDeleteTask(button.dataset.taskId));
     });
+    $$('#adminTaskRows .taskSelect').forEach((input) => {
+      input.addEventListener('change', () => {
+        if (input.checked) adminSelectedTaskIds.add(input.dataset.taskId); else adminSelectedTaskIds.delete(input.dataset.taskId);
+        input.closest('tr').classList.toggle('is-selected', input.checked);
+        updateBulkBar();
+      });
+    });
+    $$('#adminTaskRows tr[data-task-row]').forEach((row) => {
+      row.addEventListener('click', (event) => {
+        if (event.target.closest('button, input, details, a')) return;
+        openTaskDetails(adminData.tasks.find((task) => task.id === row.dataset.taskRow));
+      });
+    });
+    updateBulkBar();
+  }
+
+  function updateBulkBar() {
+    const count = adminSelectedTaskIds.size;
+    const bar = $('#bulkBar');
+    if (!bar) return;
+    bar.classList.toggle('hidden', !count);
+    setText('#bulkCount', count + (count === 1 ? ' selecionada' : ' selecionadas'));
+    const deleteButton = $('#bulkDelete');
+    if (deleteButton) deleteButton.hidden = !hasTaskPermission('excluirTarefas');
+    const all = $('#selectAllTasks');
+    if (all) {
+      all.checked = !!adminVisibleTasks.length && adminVisibleTasks.every(task => adminSelectedTaskIds.has(task.id));
+      all.indeterminate = count > 0 && !all.checked;
+    }
   }
 
   function renderAdminUsers() {
     const users = (adminData.usuarios || []).filter(user => matchesTaskSearch({ titulo: user.nome, descricao: user.email, workspace: user.workspace }, $('#userSearch').value));
     $('#adminUserRows').innerHTML = users.map((user) => `
       <tr>
-        <td data-label="Pessoa" class="px-4 py-3">
-          <div class="font-medium">${escapeHtml(user.nome)}</div>
-          <div class="text-xs text-slate-500">${escapeHtml(user.id || '')}</div>
-        </td>
-        <td data-label="E-mail" class="px-4 py-3">${escapeHtml(user.email)}</td>
-        <td data-label="Perfil" class="px-4 py-3">${escapeHtml(user.perfil)}</td>
-        <td data-label="Espaço" class="px-4 py-3">${escapeHtml(user.workspace || '')}</td>
-        <td data-label="Ações" class="px-4 py-3">
-          <div class="flex justify-end gap-2">
-            <button class="editUserBtn row-btn" data-user-id="${escapeHtml(user.id)}">Editar</button>
-            ${normalizeEmailClient(user.email) !== normalizeEmailClient(currentUser.email) ? `<button class="deleteUserBtn row-btn row-btn-danger" data-user-id="${escapeHtml(user.id)}" data-user-name="${escapeHtml(user.nome)}">Excluir</button>` : ''}
+        <td data-label="Pessoa"><span class="cell-person">${avatarHtml(user.nome || user.email, 'sm')}<span class="cell-title">${escapeHtml(user.nome)}</span></span></td>
+        <td data-label="E-mail">${escapeHtml(user.email)}</td>
+        <td data-label="Perfil"><span class="badge ${user.perfil === 'Admin' ? 'badge-brand' : ''}">${escapeHtml(user.perfil)}</span></td>
+        <td data-label="Espaço">${escapeHtml(user.workspace || '')}</td>
+        <td data-label="Ações" class="col-actions">
+          <div class="row-actions">
+            <button type="button" class="editUserBtn btn-secondary btn-sm" data-user-id="${escapeHtml(user.id)}">Editar</button>
+            ${normalizeEmailClient(user.email) !== normalizeEmailClient(currentUser.email) ? `<button type="button" class="deleteUserBtn btn-secondary btn-sm is-danger" data-user-id="${escapeHtml(user.id)}" data-user-name="${escapeHtml(user.nome)}">Excluir</button>` : ''}
           </div>
         </td>
       </tr>
     `).join('') || `
-      <tr>
-        <td colspan="5" class="px-4 py-6 text-center text-sm text-slate-500">Nenhum usuario cadastrado.</td>
-      </tr>
+      <tr class="empty-row"><td colspan="5"><div class="empty-state compact"><h3>Nenhum usuário encontrado</h3></div></td></tr>
     `;
 
     $$('.editUserBtn').forEach((button) => {
@@ -535,7 +599,7 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
   }
 
   function resetUserForm() {
-    $('#userModalTitle').textContent = 'Novo Usuario';
+    $('#userModalTitle').textContent = 'Novo usuário';
     const form = $('#userForm');
     form.reset();
     form.elements.id.value = '';
@@ -550,7 +614,7 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     const user = (adminData.usuarios || []).find((item) => item.id === userId);
     if (!user) return;
 
-    $('#userModalTitle').textContent = 'Editar Usuario';
+    $('#userModalTitle').textContent = 'Editar usuário';
     const form = $('#userForm');
     form.elements.id.value = user.id || '';
     form.elements.emailOriginal.value = user.email || '';
@@ -649,11 +713,11 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
   }
 
   async function handleDeleteTask(taskId) {
-    const ok = confirm('Deseja excluir esta tarefa? Esta acao nao pode ser desfeita.');
+    const ok = confirm('Deseja excluir esta tarefa? Esta ação não pode ser desfeita.');
     if (!ok) return;
 
     await callServer('deleteTask', taskId);
-    showToast('Tarefa excluida.');
+    showToast('Tarefa excluída.');
     await loadAdmin();
   }
 
@@ -686,35 +750,16 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
   }
 
   function renderEmployeeTemplates(templates) {
-    $('#employeeTemplates').innerHTML = templates.length ? `
-      <div class="overflow-x-auto">
-        <table role="table" class="mobile-table min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-50">
-            <tr>
-              <th class="px-3 py-2 text-left text-xs font-black uppercase text-slate-500">Titulo</th>
-              <th class="px-3 py-2 text-left text-xs font-black uppercase text-slate-500">Prioridade</th>
-              <th class="px-3 py-2 text-left text-xs font-black uppercase text-slate-500">Workspace</th>
-              <th class="px-3 py-2 text-right text-xs font-black uppercase text-slate-500">Acoes</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100 bg-white">
-            ${templates.map((template) => `
-              <tr>
-                <td data-label="Tarefa" class="px-3 py-2">
-                  <div class="font-black text-slate-900">${escapeHtml(template.titulo)}</div>
-                  <div class="text-xs text-slate-500">${escapeHtml(template.descricao || '')}</div>
-                </td>
-                <td data-label="Prioridade" class="px-3 py-2">${priorityBadge(template.prioridade || 'Media')}</td>
-                <td data-label="Programação" class="px-3 py-2 text-xs font-bold text-slate-500">${escapeHtml(template.workspace || '')}<br>${escapeHtml(template.diasSemanaLabel || '')}${template.horarioPrazo ? `<br>${escapeHtml(template.horarioPrazo)}` : ''}</td>
-                <td data-label="Ações" class="px-3 py-2 text-right">
-                  <button ${hasTaskPermission('excluirTarefas') ? '' : 'hidden'} class="deleteEmployeeTemplateBtn rounded-md bg-red-50 px-2 py-1 text-xs font-black text-red-700" data-template-id="${escapeHtml(template.id)}">Excluir</button>
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    ` : '<p class="bg-slate-50 p-3 text-sm font-medium text-slate-500">Nenhuma tarefa diaria configurada.</p>';
+    $('#employeeTemplates').innerHTML = templates.length ? templates.map((template) => `
+      <article class="template-item">
+        <div class="template-main">
+          <strong>${escapeHtml(template.titulo)}</strong>
+          ${template.descricao ? `<p>${escapeHtml(template.descricao)}</p>` : ''}
+          <div class="task-meta">${priorityBadge(template.prioridade || 'Media')}<span class="meta-text">${icon('repeat')}${escapeHtml(template.diasSemanaLabel || '')}</span>${template.horarioPrazo ? `<span class="meta-text">${icon('clock')}${escapeHtml(template.horarioPrazo)}</span>` : ''}<span class="meta-text">${escapeHtml(template.workspace || '')}</span></div>
+        </div>
+        <button ${hasTaskPermission('excluirTarefas') ? '' : 'hidden'} type="button" class="deleteEmployeeTemplateBtn btn-secondary btn-sm is-danger" data-template-id="${escapeHtml(template.id)}">Excluir</button>
+      </article>
+    `).join('') : '<div class="empty-state compact"><h3>Nenhuma tarefa diária configurada</h3><p>Crie uma repetição para receber a tarefa automaticamente.</p></div>';
 
     $$('.deleteEmployeeTemplateBtn').forEach((button) => {
       button.addEventListener('click', () => handleDeleteEmployeeTemplate(button.dataset.templateId));
@@ -814,9 +859,22 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
   }
 
   function renderEmployeeSummary(tasks) {
-    $('#employeeGreeting').textContent = 'Olá, ' + currentUser.nome.split(' ')[0];
-    const filters = [['all','Todas as tarefas','☰',getOpenTasks(tasks).length],['today','Hoje','◷',getTasksByDueKey(tasks,'today').length],['overdue','Atrasadas','!',getTasksByDueKey(tasks,'overdue').length],['pending','Pendentes','○',getPendingTasks(tasks).length],['doing','Em andamento','◐',getDoingTasks(tasks).length],['next','Próximos dias','▦',getTasksByDueKey(tasks,'next').length],['done','Concluídas','✓',getDoneTasks(tasks).length]];
-    $('#employeeSummary').innerHTML = filters.map(([key,label,icon,count]) => `<button type="button" class="employee-summary-card ${employeeTaskFilter === key ? 'is-active' : ''}" data-filter="${key}" aria-pressed="${employeeTaskFilter === key}"><span class="nav-icon" aria-hidden="true">${workspaceIcon(key)}</span><span class="nav-label">${label}</span><strong>${count}</strong></button>`).join('');
+    const firstName = String(currentUser.nome || '').split(' ')[0];
+    $('#employeeGreeting').textContent = greetingForHour(new Date().getHours()) + ', ' + firstName;
+    const overdue = getTasksByDueKey(tasks,'overdue').length, today = getTasksByDueKey(tasks,'today').length;
+    const parts = [new Intl.DateTimeFormat('pt-BR', { weekday:'long', day:'numeric', month:'long' }).format(new Date()).replace(/^./, c => c.toUpperCase())];
+    if (overdue) parts.push(overdue + (overdue === 1 ? ' atrasada' : ' atrasadas'));
+    parts.push(today ? today + ' para hoje' : 'nada vence hoje');
+    setText('#employeeSubtitle', parts.join(' · '));
+    const filters = [['all','Todas'],['today','Hoje'],['overdue','Atrasadas'],['pending','Pendentes'],['doing','Em andamento'],['next','Próximos dias'],['done','Concluídas']];
+    const counts = { all:getOpenTasks(tasks).length, today, overdue, pending:getPendingTasks(tasks).length, doing:getDoingTasks(tasks).length, next:getTasksByDueKey(tasks,'next').length, done:getDoneTasks(tasks).length };
+    $('#employeeSummary').innerHTML = filters.map(([key,label]) => `<button type="button" class="employee-summary-card ${employeeTaskFilter === key ? 'is-active' : ''} ${key === 'overdue' && counts[key] ? 'has-alert' : ''}" data-filter="${key}" aria-pressed="${employeeTaskFilter === key}"><span class="nav-icon" aria-hidden="true">${workspaceIcon(key)}</span><span class="nav-label">${label}</span><strong>${counts[key]}</strong></button>`).join('');
+  }
+
+  function greetingForHour(hour) {
+    if (hour < 12) return 'Bom dia';
+    if (hour < 18) return 'Boa tarde';
+    return 'Boa noite';
   }
 
   function renderEmployeeRequests(requests) {
@@ -824,17 +882,16 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
 
     const visible = sortEmployeeTasks(requests.filter(task => task.status === 'Pendente' || task.status === 'Em Andamento'));
     const completed = sortOldestFirst(requests.filter(task => task.status === 'Concluida'));
-    panel.classList.remove('hidden');
+    setText('#sentTasksCount', visible.length || '');
+    panel.classList.toggle('hidden', !requests.length);
     panel.innerHTML = `
-      <section class="employee-requests-panel">
+      <section class="employee-requests-panel" id="sentTasksSection">
         <div class="employee-requests-header">
-          <div>
-            <h2>Tarefas enviadas</h2>
-            <p>${visible.length} em aberto · ${completed.length} concluída${completed.length === 1 ? '' : 's'}</p>
-          </div>
+          <h2>${icon('send')}Enviadas por mim</h2>
+          <p>${visible.length} em aberto · ${completed.length} concluída${completed.length === 1 ? '' : 's'}</p>
         </div>
         <div class="employee-request-list">
-          ${visible.map(renderEmployeeRequestItem).join('') || '<p class="rounded-md bg-white p-3 text-sm font-medium text-slate-500">Nenhuma tarefa enviada pendente ou em andamento.</p>'}
+          ${visible.map(renderEmployeeRequestItem).join('') || '<p class="list-empty">Nenhuma tarefa enviada pendente ou em andamento.</p>'}
         </div>
         ${completed.length ? `<div class="completed-requests-section">
           <button id="toggleCompletedRequests" type="button" class="text-button" aria-expanded="${showCompletedRequests}" aria-controls="completedRequestsList">${showCompletedRequests ? 'Ocultar' : 'Ver'} concluídas (${completed.length})</button>
@@ -855,13 +912,12 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
   }
 
   function renderEmployeeRequestItem(task) {
+    const person = task.atribuidoParaNome || 'Usuário não cadastrado';
     return `
       <button type="button" class="requestDetailsBtn employee-request-item is-${task.status === 'Concluida' ? 'done' : task.status === 'Em Andamento' ? 'progress' : 'pending'}" data-task-id="${escapeHtml(task.id)}">
-        <span class="min-w-0">
-          <strong>${escapeHtml(task.titulo)}</strong>
-          <small>Para: ${escapeHtml(task.atribuidoParaNome || 'Usuário não cadastrado')}</small><small>${escapeHtml(formatTaskSchedule(task))}</small><small>Enviada por: ${escapeHtml(taskSenderName(task))}</small>
-        </span>
-        ${statusBadge(task.status)}
+        ${avatarHtml(person, 'sm')}
+        <span class="request-text"><strong>${escapeHtml(task.titulo)}</strong><small>Para ${escapeHtml(person)}</small></span>
+        <span class="request-meta">${task.status === 'Concluida' ? '' : dueChip(task)}${statusBadge(task.status)}</span>
       </button>
     `;
   }
@@ -879,8 +935,8 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
       ['pending', 'Pendentes'],
       ['doing', 'Em andamento'],
       ['overdue', 'Atrasadas'],
-      ['next', 'Proximos dias'],
-      ['done', 'Concluidas'],
+      ['next', 'Próximos dias'],
+      ['done', 'Concluídas'],
     ];
 
     $('#employeeTaskFilters').innerHTML = filters.map(([key, label]) => `
@@ -931,30 +987,39 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     const titles = {
       all: 'Minhas tarefas',
       today: 'Hoje',
-      pending: 'Tarefas pendentes',
-      doing: 'Tarefas em andamento',
-      overdue: 'Tarefas atrasadas',
-      next: 'Tarefas dos proximos dias',
-      done: 'Tarefas concluidas',
+      pending: 'Pendentes',
+      doing: 'Em andamento',
+      overdue: 'Atrasadas',
+      next: 'Próximos dias',
+      done: 'Concluídas',
     };
+    const mode = typeof employeeViewMode === 'undefined' ? 'list' : employeeViewMode;
+    const search = typeof taskSearch === 'undefined' ? '' : String(taskSearch || '').trim();
+    let body;
+    if (mode === 'board') body = renderTaskBoard(currentEmployeeTasks.filter(task => matchesTaskSearch(task, search)));
+    else if (mode === 'agenda') body = renderTaskAgenda(getOpenTasks(currentEmployeeTasks).filter(task => matchesTaskSearch(task, search)));
+    else body = renderTaskGroups(tasks);
+    const count = mode === 'list' ? tasks.length : null;
+    const title = mode === 'board' ? 'Quadro' : mode === 'agenda' ? 'Agenda' : (titles[employeeTaskFilter] || 'Minhas tarefas');
 
     $('#employeeTasks').innerHTML = `
-      <section class="employee-list-panel">
+      <section class="task-list-panel view-${mode}">
         <div class="employee-list-header">
-          <div>
-            <h2>${titles[employeeTaskFilter] || 'Minhas tarefas'}</h2>
-            <p>${tasks.length} tarefa${tasks.length === 1 ? '' : 's'} encontrada${tasks.length === 1 ? '' : 's'}</p>
-          </div>
+          <h2>${title}${count !== null ? `<span class="count-pill">${count}</span>` : ''}</h2>
+          ${search ? `<button type="button" class="filter-chip" data-clear-search>Busca: “${escapeHtml(search)}” ${icon('x')}<span class="sr-only">Limpar busca</span></button>` : ''}
         </div>
-
-        <div class="employee-list-table">
-          ${renderTaskGroups(tasks)}
-        </div>
+        ${body}
       </section>
     `;
 
+    $$('#employeeTasks [data-clear-search]').forEach(button => button.addEventListener('click', () => {
+      $('#clearTaskFilters').click();
+      const global = $('#globalSearch');
+      if (global) global.value = '';
+    }));
+    const all = currentEmployeeTasks.concat(tasks);
     $$('.taskDetailsBtn').forEach((button) => {
-      button.addEventListener('click', () => openTaskDetails(tasks.find((task) => task.id === button.dataset.taskId)));
+      button.addEventListener('click', () => openTaskDetails(all.find((task) => task.id === button.dataset.taskId)));
     });
     $$('.deleteOwnTaskBtn').forEach(button=>button.addEventListener('click',()=>deleteOwnTask(button.dataset.taskId)));
     $$('.forwardTaskBtn').forEach(button=>button.addEventListener('click',()=>openForwardTask(button.dataset.taskId)));
@@ -981,7 +1046,7 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     const filters = [
       ['today', 'Hoje + atrasadas'],
       ['overdue', 'Atrasadas'],
-      ['next', 'Proximos dias'],
+      ['next', 'Próximos dias'],
     ];
     return `
       <div class="pending-subfilters">
@@ -997,33 +1062,40 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
 
   function renderEmployeeTaskCard(task) {
     const done = task.status === 'Concluida';
+    const doing = task.status === 'Em Andamento';
     const id = escapeHtml(task.id);
-    return `<article class="employee-task-row ${done ? 'is-done' : task.status === 'Em Andamento' ? 'is-progress' : ''}">
-      <button class="statusBtn task-check ${done ? 'checked' : ''}" data-task-id="${id}" data-status="${done ? 'Pendente' : 'Concluida'}" aria-label="${done ? 'Reabrir' : 'Concluir'}: ${escapeHtml(task.titulo)}" title="${done ? 'Reabrir tarefa' : 'Concluir tarefa'}">${done ? '✓' : ''}</button>
-      <div class="task-row-content"><button class="taskDetailsBtn employee-task-title" data-task-id="${id}">${escapeHtml(task.titulo)}</button>
-      ${task.descricao ? `<div class="employee-task-description">${taskDescriptionHtml(task.descricao)}</div>` : ''}
-      <div class="task-meta"><span class="due-chip ${!done ? getTaskDueKey(task) : ''}">◷ ${escapeHtml(formatDueLabel(task))}</span>${priorityBadge(task.prioridade)}${task.status === 'Em Andamento' ? statusBadge(task.status) : ''}<span>${escapeHtml(task.workspace || '')}</span>${task.tipo === 'Diaria' ? '<span>↻ Diária</span>' : ''}</div><p class="task-sender">Enviada por: ${escapeHtml(taskSenderName(task))}</p></div>
-      <details class="task-menu"><summary aria-label="Ações: ${escapeHtml(task.titulo)}" title="Mais ações">⋮</summary><div class="task-menu-popover">${canEditOwnTask(task) ? `<button class="editOwnTaskBtn employee-action-btn" data-task-id="${id}">Editar tarefa</button>` : ''}${renderEmployeeActionButtons(task)}${hasTaskPermission('excluirTarefas') ? `<button class="deleteOwnTaskBtn employee-action-btn" data-task-id="${id}">Excluir tarefa</button>` : ''}${hasTaskPermission('encaminharTarefas') ? `<button class="forwardTaskBtn employee-action-btn" data-task-id="${id}">Encaminhar tarefa</button>` : ''}<button class="taskDetailsBtn employee-action-btn" data-task-id="${id}">Ver detalhes</button></div></details>
+    const fromSomeoneElse = task.criadoPor && normalizeEmailClient(task.criadoPor) !== normalizeEmailClient(currentUser?.email);
+    const sender = taskSenderName(task);
+    const quick = task.status === 'Pendente'
+      ? `<button type="button" class="statusBtn row-quick" data-task-id="${id}" data-status="Em Andamento">${icon('play')}Iniciar</button>`
+      : doing ? `<button type="button" class="statusBtn row-quick is-finish" data-task-id="${id}" data-status="Concluida">${icon('check')}Concluir</button>` : '';
+    return `<article class="employee-task-row ${done ? 'is-done' : doing ? 'is-progress' : ''}" data-task-id="${id}">
+      <button type="button" class="statusBtn task-check ${done ? 'checked' : ''}" data-task-id="${id}" data-status="${done ? 'Pendente' : 'Concluida'}" aria-label="${done ? 'Reabrir' : 'Concluir'}: ${escapeHtml(task.titulo)}" title="${done ? 'Reabrir tarefa' : 'Concluir tarefa'}">${icon('check')}</button>
+      <div class="task-row-content"><button type="button" class="taskDetailsBtn employee-task-title" data-task-id="${id}">${escapeHtml(task.titulo)}</button>
+      ${task.descricao ? `<div class="employee-task-description">${taskDescriptionHtml(task.descricao)}</div>` : ''}</div>
+      <div class="task-meta">${done ? `<span class="due-chip done">${icon('check')}${escapeHtml(task.dataConclusao ? 'Concluída ' + task.dataConclusao : 'Concluída')}</span>` : dueChip(task)}${priorityBadge(task.prioridade)}${doing ? statusBadge(task.status) : ''}${task.tipo === 'Diaria' ? `<span class="meta-icon" title="Tarefa diária">${icon('repeat')}<span class="sr-only">Diária</span></span>` : ''}${fromSomeoneElse ? `<span class="task-sender" title="Enviada por ${escapeHtml(sender)}">${avatarHtml(sender, 'sm')}<span class="sr-only">Enviada por ${escapeHtml(sender)}</span></span>` : ''}</div>
+      <div class="task-row-actions">${quick}<details class="task-menu"><summary aria-label="Ações: ${escapeHtml(task.titulo)}" title="Mais ações">${icon('more')}</summary><div class="task-menu-popover">${canEditOwnTask(task) ? `<button type="button" class="editOwnTaskBtn employee-action-btn" data-task-id="${id}">Editar tarefa</button>` : ''}${renderEmployeeActionButtons(task)}${hasTaskPermission('encaminharTarefas') ? `<button type="button" class="forwardTaskBtn employee-action-btn" data-task-id="${id}">Encaminhar</button>` : ''}<button type="button" class="taskDetailsBtn employee-action-btn" data-task-id="${id}">Ver detalhes</button>${hasTaskPermission('excluirTarefas') ? `<button type="button" class="deleteOwnTaskBtn employee-action-btn is-danger" data-task-id="${id}">Excluir tarefa</button>` : ''}</div></details></div>
     </article>`;
   }
 
   function renderEmployeeActionButtons(task) {
-
+    const id = escapeHtml(task.id);
     if (task.status === 'Pendente') {
       return `
-        <button class="statusBtn employee-action-btn is-start" data-task-id="${escapeHtml(task.id)}" data-status="Em Andamento">Comecar</button>
-        <button class="statusBtn employee-action-btn is-finish" data-task-id="${escapeHtml(task.id)}" data-status="Concluida">Concluir</button>
+        <button type="button" class="statusBtn employee-action-btn is-start" data-task-id="${id}" data-status="Em Andamento">Começar</button>
+        <button type="button" class="statusBtn employee-action-btn is-finish" data-task-id="${id}" data-status="Concluida">Concluir</button>
       `;
     }
 
     if (task.status === 'Em Andamento') {
       return `
-        <button class="statusBtn employee-action-btn is-finish" data-task-id="${escapeHtml(task.id)}" data-status="Concluida">Concluir</button>
+        <button type="button" class="statusBtn employee-action-btn is-start" data-task-id="${id}" data-status="Pendente">Voltar para pendente</button>
+        <button type="button" class="statusBtn employee-action-btn is-finish" data-task-id="${id}" data-status="Concluida">Concluir</button>
       `;
     }
 
     return `
-      <button class="statusBtn employee-action-btn is-redo" data-task-id="${escapeHtml(task.id)}" data-status="Pendente">Refazer</button>
+      <button type="button" class="statusBtn employee-action-btn is-redo" data-task-id="${id}" data-status="Pendente">Reabrir</button>
     `;
   }
 
@@ -1096,11 +1168,12 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     const comments = await callServer('getTaskComments', taskId);
     if(selectedTask?.id!==taskId)return;
     $('#commentsList').innerHTML = comments.map((comment) => `
-      <div class="rounded-md bg-white p-2 ring-1 ring-slate-200">
-        <p class="text-xs text-slate-400">${escapeHtml(comment.autorEmail)} - ${escapeHtml(comment.dataHora)}</p>
-        <p class="mt-1 text-sm">${escapeHtml(comment.mensagem)}</p>
+      <div class="comment-item">
+        ${avatarHtml(comment.autorNome || comment.autorEmail, 'sm')}
+        <div><p class="item-meta"><strong>${escapeHtml(comment.autorNome || comment.autorEmail)}</strong> · ${escapeHtml(comment.dataHora)}</p>
+        <p class="item-text">${escapeHtml(comment.mensagem)}</p></div>
       </div>
-    `).join('') || '<p class="text-sm text-slate-400">Nenhum comentário ainda.</p>';
+    `).join('') || '<p class="details-empty">Nenhum comentário ainda.</p>';
   }
 
   async function handleAddComment(event) {
@@ -1116,12 +1189,12 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     if(selectedTask?.id!==taskId)return;
     $('#detailsChecklistCount').textContent=checklist.length ? `${checklist.filter(item=>item.concluido).length} de ${checklist.length} concluídos` : '';
     $('#checklistList').innerHTML = checklist.map((item) => `
-      <div class="flex items-center gap-2 rounded-md bg-white p-2 ring-1 ring-slate-200">
-        <input class="checklistToggle h-4 w-4" aria-label="${escapeHtml(item.titulo)}" type="checkbox" data-item-id="${escapeHtml(item.id)}" ${item.concluido ? 'checked' : ''}>
-        <span class="flex-1 text-sm ${item.concluido ? 'text-slate-400 line-through' : 'text-slate-700'}">${escapeHtml(item.titulo)}</span>
-        <button class="deleteChecklistBtn rounded-md bg-red-50 px-2 py-1 text-xs font-black text-red-700" data-item-id="${escapeHtml(item.id)}">Excluir</button>
-      </div>
-    `).join('') || '<p class="text-sm text-slate-400">Adicione itens para acompanhar a execução.</p>';
+      <label class="checklist-item ${item.concluido ? 'is-done' : ''}">
+        <input class="checklistToggle" aria-label="${escapeHtml(item.titulo)}" type="checkbox" data-item-id="${escapeHtml(item.id)}" ${item.concluido ? 'checked' : ''}>
+        <span>${escapeHtml(item.titulo)}</span>
+        <button type="button" class="deleteChecklistBtn icon-btn icon-btn-sm" data-item-id="${escapeHtml(item.id)}" aria-label="Excluir item ${escapeHtml(item.titulo)}" title="Excluir item">${icon('x')}</button>
+      </label>
+    `).join('') || '<p class="details-empty">Adicione itens para acompanhar a execução.</p>';
 
     $$('.checklistToggle').forEach((input) => {
       input.addEventListener('change', async () => {
@@ -1141,12 +1214,11 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     const history = await callServer('getTaskHistory', taskId);
     if(selectedTask?.id!==taskId)return;
     $('#historyList').innerHTML = history.map((item) => `
-      <div class="rounded-md bg-white p-2 ring-1 ring-slate-200">
-        <p class="text-xs font-bold text-slate-500">${escapeHtml(item.dataHora)} | ${escapeHtml(item.autorNome || item.autorEmail)}</p>
-        <p class="mt-1 text-sm font-black">${escapeHtml(item.acao)}</p>
-        <p class="text-xs text-slate-500">${escapeHtml(item.detalhes || '')}</p>
+      <div class="history-item">
+        <p class="item-meta">${escapeHtml(item.dataHora)} · ${escapeHtml(item.autorNome || item.autorEmail)}</p>
+        <p class="item-text"><strong>${escapeHtml(item.acao)}</strong>${item.detalhes ? ' — ' + escapeHtml(item.detalhes) : ''}</p>
       </div>
-    `).join('') || '<p class="text-sm text-slate-400">Nenhuma alteração registrada.</p>';
+    `).join('') || '<p class="details-empty">Nenhuma alteração registrada.</p>';
   }
 
   async function handleAddChecklistItem(event) {
@@ -1174,7 +1246,7 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     await callServer('createEmployeeDailyTemplate', formToObject(event.target), currentUser.email);
     event.target.reset();
     closeModals();
-    showToast('Tarefa diaria criada.');
+    showToast('Tarefa diária criada.');
     await loadEmployeeTemplates();
     await loadEmployee(false);
   }
@@ -1261,11 +1333,11 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
   }
 
   async function handleDeleteEmployeeTemplate(templateId) {
-    const ok = confirm('Deseja excluir esta tarefa diaria? As tarefas ja criadas nao serao apagadas.');
+    const ok = confirm('Deseja excluir esta tarefa diária? As tarefas já criadas não serão apagadas.');
     if (!ok) return;
 
     await callServer('deleteEmployeeDailyTemplate', templateId, currentUser.email);
-    showToast('Tarefa diaria excluida.');
+    showToast('Tarefa diária excluída.');
     await loadEmployeeTemplates();
   }
 
@@ -1277,15 +1349,15 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     if (data.id) {
       const updatedUser = await callServer('updateUser', data.id, data);
       if (normalizeEmailClient(data.emailOriginal || currentUser.email) === normalizeEmailClient(currentUser.email)) {
-        const savedLogin = getSessionLogin() || {};
         currentUser = { ...currentUser, ...updatedUser };
-        saveSessionLogin(updatedUser.email, data.senha || savedLogin.senha || $('#loginPassword').value || '');
-        $('#userInfo').textContent = `${currentUser.nome} - ${currentUser.perfil} - ${currentUser.workspace}`;
+        if (updatedUser.token) authToken = updatedUser.token;
+        saveSessionLogin(updatedUser.email);
+        renderUserChip();
       }
-      showToast('Usuario atualizado.');
+      showToast('Usuário atualizado.');
     } else {
       await callServer('registerUser', data);
-      showToast('Usuario cadastrado.');
+      showToast('Usuário cadastrado.');
     }
     event.target.reset();
     closeModals();
@@ -1293,11 +1365,11 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
   }
 
   async function handleDeleteUser(userId, userName) {
-    const ok = confirm(`Deseja excluir o usuario ${userName || ''}? Ele nao conseguira mais entrar, e os modelos diarios dele serao removidos.`);
+    const ok = confirm(`Deseja excluir o usuário ${userName || ''}? Ele não conseguirá mais entrar, e os modelos diários dele serão removidos.`);
     if (!ok) return;
 
     await callServer('deleteUser', userId, currentUser.email);
-    showToast('Usuario excluido.');
+    showToast('Usuário excluído.');
     await loadAdmin();
   }
 
@@ -1406,16 +1478,16 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
       try {
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
-          showTaskAlert('Aviso dentro da dashboard ativo', 'O navegador nao liberou notificacoes externas, mas o alerta na tela e o som continuam funcionando com a pagina aberta.');
+          showTaskAlert('Aviso dentro do painel ativo', 'O navegador não liberou notificações externas, mas o alerta na tela e o som continuam funcionando com a página aberta.');
         }
         return permission;
       } catch (error) {
-        console.log('Permissao de notificacao nao concedida.', error);
+        console.log('Permissão de notificação não concedida.', error);
       }
     }
 
     if (askPermission && 'Notification' in window && Notification.permission === 'denied') {
-      showTaskAlert('Notificacoes bloqueadas no Chrome', 'Clique no cadeado da barra de endereco, libere notificacoes para este site e recarregue a dashboard.');
+      showTaskAlert('Notificações bloqueadas no navegador', 'Clique no cadeado da barra de endereço, libere as notificações para este site e recarregue o painel.');
     }
 
     return 'Notification' in window ? Notification.permission : 'unsupported';
@@ -1505,9 +1577,9 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
       knownAdminCompletionObs.add(key);
       const message = `${task.titulo}: ${task.obsConclusao}`;
       startTitleAlert('Obs de conclusao!');
-      showTaskAlert('Observacao ao concluir tarefa', message);
+      showTaskAlert('Observação ao concluir tarefa', message);
       playNotificationSound();
-      showBrowserStatusNotification('Observacao ao concluir tarefa', message, `obs-${task.id}`);
+      showBrowserStatusNotification('Observação ao concluir tarefa', message, `obs-${task.id}`);
     });
   }
 
@@ -1597,19 +1669,15 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     if (!alert) {
       alert = document.createElement('div');
       alert.id = 'taskAlert';
-      alert.className = 'fixed right-4 top-4 z-[60] hidden max-w-sm rounded-xl border border-cyan-200 bg-white p-4 shadow-2xl';
+      alert.className = 'task-alert hidden';
+      alert.setAttribute('role', 'status');
       document.body.appendChild(alert);
     }
 
     alert.onclick = null;
     alert.innerHTML = `
-      <div class="flex items-start gap-3">
-        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-500 text-sm font-black text-white">!</div>
-        <div>
-          <p class="font-black text-slate-900">${escapeHtml(title)}</p>
-          <p class="mt-1 text-sm text-slate-600">${escapeHtml(message)}</p>
-        </div>
-      </div>
+      <span class="task-alert-icon">${icon('bell')}</span>
+      <div><p class="task-alert-title">${escapeHtml(title)}</p><p class="task-alert-text">${escapeHtml(message)}</p></div>
     `;
     alert.classList.remove('hidden');
     setTimeout(() => alert.classList.add('hidden'), 7000);
@@ -1677,22 +1745,68 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
   }
 
   function priorityBadge(priority) {
-    const classes = {
-      Baixa: 'bg-slate-100 text-slate-700',
-      Media: 'bg-blue-50 text-blue-700',
-      Alta: 'bg-amber-50 text-amber-700',
-      Urgente: 'bg-red-50 text-red-700',
-    };
-    return `<span class="badge ${classes[priority] || classes.Media}">${escapeHtml(priority || 'Media')}</span>`;
+    const key = ['Baixa','Media','Alta','Urgente'].includes(priority) ? priority : 'Media';
+    return `<span class="badge priority priority-${key.toLowerCase()}"><i class="dot" aria-hidden="true"></i>${escapeHtml(displayPriority(key))}</span>`;
+  }
+
+  function displayPriority(priority) {
+    return { Baixa:'Baixa', Media:'Média', Alta:'Alta', Urgente:'Urgente' }[priority] || priority || 'Média';
+  }
+
+  function displayStatus(status) {
+    return { Pendente:'Pendente', 'Em Andamento':'Em andamento', Concluida:'Concluída' }[status] || status || 'Pendente';
   }
 
   function statusBadge(status) {
-    const classes = {
-      Pendente: 'bg-slate-100 text-slate-700',
-      'Em Andamento': 'bg-blue-50 text-blue-700',
-      Concluida: 'bg-emerald-50 text-emerald-700',
-    };
-    return `<span class="badge ${classes[status] || classes.Pendente}">${escapeHtml(status || 'Pendente')}</span>`;
+    const key = { Pendente:'pending', 'Em Andamento':'progress', Concluida:'done' }[status] || 'pending';
+    return `<span class="badge status status-${key}">${escapeHtml(displayStatus(status))}</span>`;
+  }
+
+  function icon(name) {
+    return `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  }
+
+  function personInitials(name) {
+    const words = String(name || '?').replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
+    return ((words[0]?.[0] || '?') + (words.length > 1 ? words.at(-1)[0] : '')).toUpperCase();
+  }
+
+  function avatarHtml(name, size = '') {
+    const text = String(name || '?');
+    let hue = 0;
+    for (const char of text) hue = (hue * 31 + char.charCodeAt(0)) % 360;
+    return `<span class="avatar ${size ? 'avatar-' + size : ''}" style="--avatar-hue:${hue}" aria-hidden="true">${escapeHtml(personInitials(text))}</span>`;
+  }
+
+  function dueChip(task) {
+    if (!task.dataPrazo) return `<span class="due-chip">${icon('calendar')}Sem prazo</span>`;
+    return `<span class="due-chip ${getTaskDueKey(task)}" title="${escapeHtml(formatTaskSchedule(task))}">${icon('clock')}${escapeHtml(formatRelativeDue(task))}</span>`;
+  }
+
+  // "Ontem, 10:00", "Hoje, 14:00", "Amanhã", "Sex, 09:30" ou "05/01".
+  function formatRelativeDue(task, now = new Date()) {
+    if (!task.dataPrazo) return 'Sem prazo';
+    const [year, month, day] = String(task.dataPrazo).split('-').map(Number);
+    const due = Date.UTC(year, month - 1, day);
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const diff = Math.round((due - today) / 86400000);
+    const time = task.horarioPrazo ? ', ' + task.horarioPrazo : '';
+    if (diff === 0) return 'Hoje' + time;
+    if (diff === -1) return 'Ontem' + time;
+    if (diff === 1) return 'Amanhã' + time;
+    if (diff > 1 && diff < 7) return ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][new Date(due).getUTCDay()] + time;
+    const label = String(day).padStart(2, '0') + '/' + String(month).padStart(2, '0') + (year !== now.getFullYear() ? '/' + year : '');
+    return label + time;
+  }
+
+  function renderUserChip() {
+    if (!currentUser) return;
+    setText('#userName', currentUser.nome || currentUser.email);
+    setText('#userInfo', (currentUser.perfil === 'Admin' ? 'Admin' : 'Colaborador') + ' · ' + (currentUser.workspace || ''));
+    setText('#userMenuEmail', currentUser.email || '');
+    const avatar = $('#userAvatar');
+    if (avatar) avatar.outerHTML = avatarHtml(currentUser.nome || currentUser.email).replace('<span class="avatar ', '<span id="userAvatar" class="avatar ');
+    $('[data-mobile-nav="admin"]')?.classList.toggle('hidden', currentUser.perfil !== 'Admin');
   }
 
   function escapeHtml(value) {
@@ -1737,7 +1851,7 @@ async function refreshCurrentPermissions() {
   const updated=await callServer('getCurrentUser');
   if(currentUser?.email===email && updated?.email===email) {
     currentUser={...currentUser,...updated};
-    $('#userInfo').textContent=`${currentUser.nome} - ${currentUser.perfil} - ${currentUser.workspace}`;
+    renderUserChip();
   }
 }
 async function deleteOwnTask(id) {

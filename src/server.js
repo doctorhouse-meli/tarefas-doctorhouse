@@ -13,7 +13,54 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const pushService = createPushService(query);
 const TZ = 'America/Sao_Paulo';
-const SESSION_SECRET = process.env.SESSION_SECRET || 'troque-esta-chave-no-railway';
+// Sem SESSION_SECRET configurada, uma chave aleatória é gerada uma única vez e guardada no banco.
+let SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('base64url');
+const PASSWORD_PREFIX = 'scrypt$';
+
+function hashPassword(plain) {
+  const salt = crypto.randomBytes(16).toString('base64url');
+  const hash = crypto.scryptSync(String(plain), salt, 64).toString('base64url');
+  return `${PASSWORD_PREFIX}${salt}$${hash}`;
+}
+
+function isPasswordHash(stored) {
+  return String(stored || '').startsWith(PASSWORD_PREFIX);
+}
+
+function verifyPassword(plain, stored) {
+  const value = String(stored || '');
+  if (!isPasswordHash(value)) {
+    const a = Buffer.from(String(plain)); const b = Buffer.from(value);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  const [, salt, hash] = value.split('$');
+  const expected = Buffer.from(hash || '', 'base64url');
+  const actual = crypto.scryptSync(String(plain), salt || '', expected.length || 64);
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+async function initSecurity() {
+  await query(`SELECT pg_advisory_lock(hashtext('doctorhouse-security-migration'))`);
+  try {
+    if (!process.env.SESSION_SECRET) {
+      await query(`INSERT INTO app_settings(key,value) VALUES('session_secret',to_jsonb($1::text)) ON CONFLICT (key) DO NOTHING`, [crypto.randomBytes(32).toString('base64url')]);
+      const saved = await query(`SELECT value #>> '{}' AS secret FROM app_settings WHERE key='session_secret'`);
+      SESSION_SECRET = saved.rows[0].secret;
+      console.warn('SESSION_SECRET não configurada: usando a chave gerada e guardada no banco.');
+    }
+    const defaultAdmin = await query(`SELECT id,senha FROM usuarios WHERE email='admin@empresa.com' AND nome='Administrador'
+      AND EXISTS (SELECT 1 FROM usuarios WHERE perfil='Admin' AND email<>'admin@empresa.com')`);
+    if (defaultAdmin.rowCount && verifyPassword('123456', defaultAdmin.rows[0].senha)) {
+      await query('DELETE FROM usuarios WHERE id=$1', [defaultAdmin.rows[0].id]);
+    }
+    const legacy = await query(`SELECT id,senha FROM usuarios WHERE senha NOT LIKE 'scrypt$%'`);
+    for (const row of legacy.rows) {
+      await query('UPDATE usuarios SET senha=$2 WHERE id=$1 AND senha=$3', [row.id, hashPassword(row.senha), row.senha]);
+    }
+  } finally {
+    await query(`SELECT pg_advisory_unlock(hashtext('doctorhouse-security-migration'))`);
+  }
+}
 
 let initialized = false;
 let initializationPromise;
@@ -29,6 +76,7 @@ export async function init() {
     await initTaskOwnership(query);
     await initAnalysts(query);
     await initPush(query);
+    await initSecurity();
     initialized = true;
   })().catch(error => { initializationPromise = null; throw error; });
   return initializationPromise;
@@ -41,7 +89,7 @@ function normalizeEmail(email) {
 function requireFields(data, fields) {
   fields.forEach((field) => {
     if (data[field] === undefined || data[field] === null || String(data[field]).trim() === '') {
-      throw new Error(`Campo obrigatorio: ${field}`);
+      throw new Error(`Campo obrigatório: ${field}`);
     }
   });
 }
@@ -92,7 +140,7 @@ function normalizeTime(value) {
   const time = String(value || '').trim();
   if (!time) return null;
   const match = time.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
-  if (!match) throw new Error('Horario invalido. Use HH:MM.');
+  if (!match) throw new Error('Horário inválido. Use HH:MM.');
   return `${match[1]}:${match[2]}`;
 }
 
@@ -262,7 +310,7 @@ async function addHistory(taskId, authorEmail, action, details = '') {
 
 async function ensureWorkspaceExists(workspace) {
   const result = await query('SELECT 1 FROM workspaces WHERE nome = $1 AND ativo = TRUE', [workspace]);
-  if (!result.rowCount) throw new Error('Workspace invalido. Cadastre o workspace antes de usar.');
+  if (!result.rowCount) throw new Error('Espaço inválido. Cadastre o espaço antes de usar.');
 }
 
 async function getUserByEmail(email) {
@@ -272,7 +320,7 @@ async function getUserByEmail(email) {
 
 async function getTaskForUser(taskId, userEmail) {
   const result = await query('SELECT * FROM tarefas WHERE id = $1 AND atribuido_para = $2', [taskId, normalizeEmail(userEmail)]);
-  if (!result.rowCount) throw new Error('Tarefa nao encontrada para este usuario.');
+  if (!result.rowCount) throw new Error('Tarefa não encontrada para este usuário.');
   return result.rows[0];
 }
 
@@ -281,16 +329,14 @@ async function getTaskForParticipant(taskId, userEmail) {
     'SELECT * FROM tarefas WHERE id = $1 AND (atribuido_para = $2 OR solicitado_por = $2)',
     [taskId, normalizeEmail(userEmail)],
   );
-  if (!result.rowCount) throw new Error('Tarefa nao encontrada para este usuario.');
+  if (!result.rowCount) throw new Error('Tarefa não encontrada para este usuário.');
   return result.rows[0];
 }
 
 export async function loginUser(email, senha) {
-  const result = await query('SELECT * FROM usuarios WHERE email = $1 AND senha = $2', [
-    normalizeEmail(email),
-    String(senha || ''),
-  ]);
-  if (!result.rowCount) throw new Error('E-mail ou senha invalidos.');
+  const result = await query('SELECT * FROM usuarios WHERE email = $1', [normalizeEmail(email)]);
+  if (!result.rowCount || !verifyPassword(String(senha || ''), result.rows[0].senha)) throw new Error('E-mail ou senha inválidos.');
+  if (!isPasswordHash(result.rows[0].senha)) await query('UPDATE usuarios SET senha=$2 WHERE id=$1', [result.rows[0].id, hashPassword(senha)]);
   const user = sanitizeUser(result.rows[0]);
   return { ...user, token: signToken(user) };
 }
@@ -319,7 +365,7 @@ export async function registerUser(userData) {
     await client.query('BEGIN');
     const result=await client.query(
       'INSERT INTO usuarios(id,nome,email,senha,perfil,workspace) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
-      [makeId('USR'),userData.nome,normalizeEmail(userData.email),String(userData.senha),normalizeProfile(userData.perfil),userData.workspace]);
+      [makeId('USR'),userData.nome,normalizeEmail(userData.email),hashPassword(userData.senha),normalizeProfile(userData.perfil),userData.workspace]);
     await saveAnalystRecipients(client.query.bind(client),result.rows[0].id,normalizeProfile(userData.perfil),userData.destinatariosPermitidos || []);
     await saveUserPermissions(client.query.bind(client),result.rows[0].id,userData.permissoes);
     const saved=await client.query('SELECT * FROM usuarios WHERE id=$1',[result.rows[0].id]);
@@ -334,11 +380,11 @@ export async function updateUser(userId, userData) {
   await ensureWorkspaceExists(userData.workspace);
 
   const current = await query('SELECT * FROM usuarios WHERE id = $1', [userId]);
-  if (!current.rowCount) throw new Error('Usuario nao encontrado.');
+  if (!current.rowCount) throw new Error('Usuário não encontrado.');
 
   const oldEmail = normalizeEmail(current.rows[0].email);
   const newEmail = normalizeEmail(userData.email);
-  const senha = String(userData.senha || '').trim() || current.rows[0].senha;
+  const senha = String(userData.senha || '').trim() ? hashPassword(String(userData.senha).trim()) : current.rows[0].senha;
 
   const client = await pool.connect();
 
@@ -383,7 +429,7 @@ export async function updateUser(userId, userData) {
   } catch (error) {
     await client.query('ROLLBACK');
     if (String(error.message || '').includes('duplicate key')) {
-      throw new Error('Este e-mail ja esta em uso por outro usuario.');
+      throw new Error('Este e-mail já está em uso por outro usuário.');
     }
     throw error;
   } finally {
@@ -395,17 +441,17 @@ export async function deleteUser(userId, requesterEmail) {
   requireFields({ userId, requesterEmail }, ['userId', 'requesterEmail']);
 
   const current = await query('SELECT * FROM usuarios WHERE id = $1', [userId]);
-  if (!current.rowCount) throw new Error('Usuario nao encontrado.');
+  if (!current.rowCount) throw new Error('Usuário não encontrado.');
 
   const user = current.rows[0];
   if (normalizeEmail(user.email) === normalizeEmail(requesterEmail)) {
-    throw new Error('Voce nao pode excluir o proprio usuario logado.');
+    throw new Error('Você não pode excluir o próprio usuário conectado.');
   }
 
   if (user.perfil === 'Admin') {
     const admins = await query('SELECT COUNT(*)::int AS total FROM usuarios WHERE perfil = $1', ['Admin']);
     if (Number(admins.rows[0].total || 0) <= 1) {
-      throw new Error('Nao e possivel excluir o ultimo Admin.');
+      throw new Error('Não é possível excluir o último Admin.');
     }
   }
 
@@ -428,7 +474,7 @@ export async function createTask(taskData) {
   requireFields(taskData, ['workspace', 'titulo', 'prioridade', 'dataPrazo', 'atribuidoPara']);
   await ensureWorkspaceExists(taskData.workspace);
   const assignedUser = await getUserByEmail(taskData.atribuidoPara);
-  if (!assignedUser) throw new Error('Responsavel nao encontrado.');
+  if (!assignedUser) throw new Error('Responsável não encontrado.');
   const status = taskData.status || 'Pendente';
   const result = await query(
     `INSERT INTO tarefas
@@ -457,7 +503,7 @@ export async function createTask(taskData) {
 
 export async function createEmployeeTask(taskData, userEmail) {
   const user = await getUserByEmail(userEmail);
-  if (!user) throw new Error('Usuario nao encontrado.');
+  if (!user) throw new Error('Usuário não encontrado.');
   return createTask({
     ...taskData,
     workspace: user.workspace,
@@ -497,9 +543,9 @@ export async function updateTask(taskId, taskData) {
   requireFields(taskData, ['workspace', 'titulo', 'prioridade', 'dataPrazo', 'status', 'atribuidoPara']);
   await ensureWorkspaceExists(taskData.workspace);
   const assignedUser = await getUserByEmail(taskData.atribuidoPara);
-  if (!assignedUser) throw new Error('Responsavel nao encontrado.');
+  if (!assignedUser) throw new Error('Responsável não encontrado.');
   const current = await query('SELECT * FROM tarefas WHERE id = $1', [taskId]);
-  if (!current.rowCount) throw new Error('Tarefa nao encontrada.');
+  if (!current.rowCount) throw new Error('Tarefa não encontrada.');
   const completedAt = taskData.status === 'Concluida'
     ? (current.rows[0].data_conclusao || new Date())
     : null;
@@ -544,11 +590,11 @@ export async function updateOwnTask(taskId, data, userEmail) {
 
 export async function deleteTask(taskId) {
   const current = await query('SELECT * FROM tarefas WHERE id = $1', [taskId]);
-  if (!current.rowCount) throw new Error('Tarefa nao encontrada.');
+  if (!current.rowCount) throw new Error('Tarefa não encontrada.');
   await markDailyTaskAsIgnored(current.rows[0]);
 
   const result = await query('DELETE FROM tarefas WHERE id = $1 RETURNING *', [taskId]);
-  if (!result.rowCount) throw new Error('Tarefa nao encontrada.');
+  if (!result.rowCount) throw new Error('Tarefa não encontrada.');
   return { deleted: true };
 }
 
@@ -580,7 +626,7 @@ export async function getEmployeeTasks(userEmail) {
 
 export async function getSentTasks(userEmail) {
   const user = await getUserByEmail(userEmail);
-  if (!user) throw new Error('Usuario nao encontrado.');
+  if (!user) throw new Error('Usuário não encontrado.');
   const result = await query(
     `SELECT t.*,COALESCE(u.nome,t.criado_por_nome) AS criado_por_nome,recipient.nome AS atribuido_para_nome
      FROM tarefas t LEFT JOIN usuarios u ON u.email=t.criado_por
@@ -667,7 +713,7 @@ export async function createDailyTemplate(templateData) {
   requireFields(templateData, ['workspace', 'titulo', 'prioridade', 'atribuidoPara']);
   await ensureWorkspaceExists(templateData.workspace);
   const assignedUser = await getUserByEmail(templateData.atribuidoPara);
-  if (!assignedUser) throw new Error('Responsavel nao encontrado.');
+  if (!assignedUser) throw new Error('Responsável não encontrado.');
   const result = await query(
     `INSERT INTO templates_diarios
       (id, workspace, titulo, descricao, prioridade, atribuido_para, horario_prazo, dias_semana, criado_por)
@@ -721,7 +767,7 @@ export async function getEmployeeDailyTemplates(userEmail) {
 
 export async function createEmployeeDailyTemplate(templateData, userEmail) {
   const user = await getUserByEmail(userEmail);
-  if (!user) throw new Error('Usuario nao encontrado.');
+  if (!user) throw new Error('Usuário não encontrado.');
   if (user.perfil !== 'Admin' && user.permissoes?.criarTarefasRepetitivas !== true) {
     throw new Error('Seu cadastro não permite criar tarefas repetitivas.');
   }
@@ -754,7 +800,7 @@ export async function deleteEmployeeDailyTemplate(templateId, userEmail) {
     'DELETE FROM templates_diarios WHERE id = $1 AND atribuido_para = $2 RETURNING *',
     [templateId, normalizeEmail(userEmail)],
   );
-  if (!result.rowCount) throw new Error('Modelo diario nao encontrado para este usuario.');
+  if (!result.rowCount) throw new Error('Modelo diário não encontrado para este usuário.');
   return { deleted: true };
 }
 
@@ -926,7 +972,7 @@ export async function updateChecklistItem(itemId, done, userEmail) {
     [itemId],
   );
   if (!item.rowCount || normalizeEmail(item.rows[0].atribuido_para) !== normalizeEmail(userEmail)) {
-    throw new Error('Subtarefa nao encontrada para este usuario.');
+    throw new Error('Subtarefa não encontrada para este usuário.');
   }
   const result = await query(
     `UPDATE checklist
@@ -948,7 +994,7 @@ export async function deleteChecklistItem(itemId, userEmail) {
     [itemId],
   );
   if (!item.rowCount || normalizeEmail(item.rows[0].atribuido_para) !== normalizeEmail(userEmail)) {
-    throw new Error('Subtarefa nao encontrada para este usuario.');
+    throw new Error('Subtarefa não encontrada para este usuário.');
   }
   await query('DELETE FROM checklist WHERE id = $1', [itemId]);
   await addHistory(item.rows[0].task_id, userEmail, 'Excluiu subtarefa', item.rows[0].titulo);
@@ -1068,7 +1114,7 @@ function authorizeRpc(functionName, args, req) {
   }
   const index = emailArgIndex[functionName];
   if (index !== undefined && user.perfil !== 'Admin' && normalizeEmail(args[index]) !== normalizeEmail(user.email)) {
-    throw new Error('Voce so pode acessar dados do proprio usuario.');
+    throw new Error('Você só pode acessar dados do próprio usuário.');
   }
   if (['getAllowedTaskRecipients', 'createAssignedTask'].includes(functionName) && normalizeEmail(args[emailArgIndex[functionName]]) !== normalizeEmail(user.email)) {
     throw new Error('Usuário inválido.');
@@ -1120,11 +1166,12 @@ export function createApp() {
     try {
       await init();
       const fn = rpc[req.params.functionName];
-      if (!fn) throw new Error('Funcao nao encontrada.');
+      if (!fn) throw new Error('Função não encontrada.');
       const args = req.body.args || [];
       authorizeRpc(req.params.functionName, args, req);
       const actor=req.params.functionName!=='loginUser' ? await authorizeTaskOperation(query,req.params.functionName,args,getBearerUser(req),adminOnly) : null;
       const result = req.params.functionName==='getCurrentUser' ? sanitizeUser(await getUserByEmail(getBearerUser(req).email)) : await fn(...args);
+      if(req.params.functionName==='updateUser' && actor?.id===args[0]) result.token=signToken(result);
       if(req.params.functionName==='getAdminDashboardData') result.currentUser=result.usuarios.find(user=>user.email===actor.email) || sanitizeUser(actor);
       if (['createTask','createEmployeeTask','createAssignedTask','forwardTask','updateTask','updateOwnTask','updateTaskStatus','generateDailyTasks','createDailyTemplate','createEmployeeDailyTemplate'].includes(req.params.functionName)) {
         void pushService.dispatch().catch(() => console.error('Falha ao despachar notificações; a fila será reprocessada.'));
