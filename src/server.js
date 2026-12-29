@@ -13,7 +13,54 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const pushService = createPushService(query);
 const TZ = 'America/Sao_Paulo';
-const SESSION_SECRET = process.env.SESSION_SECRET || 'troque-esta-chave-no-railway';
+// Sem SESSION_SECRET configurada, uma chave aleatória é gerada uma única vez e guardada no banco.
+let SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('base64url');
+const PASSWORD_PREFIX = 'scrypt$';
+
+function hashPassword(plain) {
+  const salt = crypto.randomBytes(16).toString('base64url');
+  const hash = crypto.scryptSync(String(plain), salt, 64).toString('base64url');
+  return `${PASSWORD_PREFIX}${salt}$${hash}`;
+}
+
+function isPasswordHash(stored) {
+  return String(stored || '').startsWith(PASSWORD_PREFIX);
+}
+
+function verifyPassword(plain, stored) {
+  const value = String(stored || '');
+  if (!isPasswordHash(value)) {
+    const a = Buffer.from(String(plain)); const b = Buffer.from(value);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  const [, salt, hash] = value.split('$');
+  const expected = Buffer.from(hash || '', 'base64url');
+  const actual = crypto.scryptSync(String(plain), salt || '', expected.length || 64);
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+async function initSecurity() {
+  await query(`SELECT pg_advisory_lock(hashtext('doctorhouse-security-migration'))`);
+  try {
+    if (!process.env.SESSION_SECRET) {
+      await query(`INSERT INTO app_settings(key,value) VALUES('session_secret',to_jsonb($1::text)) ON CONFLICT (key) DO NOTHING`, [crypto.randomBytes(32).toString('base64url')]);
+      const saved = await query(`SELECT value #>> '{}' AS secret FROM app_settings WHERE key='session_secret'`);
+      SESSION_SECRET = saved.rows[0].secret;
+      console.warn('SESSION_SECRET não configurada: usando a chave gerada e guardada no banco.');
+    }
+    const defaultAdmin = await query(`SELECT id,senha FROM usuarios WHERE email='admin@empresa.com' AND nome='Administrador'
+      AND EXISTS (SELECT 1 FROM usuarios WHERE perfil='Admin' AND email<>'admin@empresa.com')`);
+    if (defaultAdmin.rowCount && verifyPassword('123456', defaultAdmin.rows[0].senha)) {
+      await query('DELETE FROM usuarios WHERE id=$1', [defaultAdmin.rows[0].id]);
+    }
+    const legacy = await query(`SELECT id,senha FROM usuarios WHERE senha NOT LIKE 'scrypt$%'`);
+    for (const row of legacy.rows) {
+      await query('UPDATE usuarios SET senha=$2 WHERE id=$1 AND senha=$3', [row.id, hashPassword(row.senha), row.senha]);
+    }
+  } finally {
+    await query(`SELECT pg_advisory_unlock(hashtext('doctorhouse-security-migration'))`);
+  }
+}
 
 let initialized = false;
 let initializationPromise;
@@ -29,6 +76,7 @@ export async function init() {
     await initTaskOwnership(query);
     await initAnalysts(query);
     await initPush(query);
+    await initSecurity();
     initialized = true;
   })().catch(error => { initializationPromise = null; throw error; });
   return initializationPromise;
@@ -286,11 +334,9 @@ async function getTaskForParticipant(taskId, userEmail) {
 }
 
 export async function loginUser(email, senha) {
-  const result = await query('SELECT * FROM usuarios WHERE email = $1 AND senha = $2', [
-    normalizeEmail(email),
-    String(senha || ''),
-  ]);
-  if (!result.rowCount) throw new Error('E-mail ou senha invalidos.');
+  const result = await query('SELECT * FROM usuarios WHERE email = $1', [normalizeEmail(email)]);
+  if (!result.rowCount || !verifyPassword(String(senha || ''), result.rows[0].senha)) throw new Error('E-mail ou senha inválidos.');
+  if (!isPasswordHash(result.rows[0].senha)) await query('UPDATE usuarios SET senha=$2 WHERE id=$1', [result.rows[0].id, hashPassword(senha)]);
   const user = sanitizeUser(result.rows[0]);
   return { ...user, token: signToken(user) };
 }
@@ -319,7 +365,7 @@ export async function registerUser(userData) {
     await client.query('BEGIN');
     const result=await client.query(
       'INSERT INTO usuarios(id,nome,email,senha,perfil,workspace) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
-      [makeId('USR'),userData.nome,normalizeEmail(userData.email),String(userData.senha),normalizeProfile(userData.perfil),userData.workspace]);
+      [makeId('USR'),userData.nome,normalizeEmail(userData.email),hashPassword(userData.senha),normalizeProfile(userData.perfil),userData.workspace]);
     await saveAnalystRecipients(client.query.bind(client),result.rows[0].id,normalizeProfile(userData.perfil),userData.destinatariosPermitidos || []);
     await saveUserPermissions(client.query.bind(client),result.rows[0].id,userData.permissoes);
     const saved=await client.query('SELECT * FROM usuarios WHERE id=$1',[result.rows[0].id]);
@@ -338,7 +384,7 @@ export async function updateUser(userId, userData) {
 
   const oldEmail = normalizeEmail(current.rows[0].email);
   const newEmail = normalizeEmail(userData.email);
-  const senha = String(userData.senha || '').trim() || current.rows[0].senha;
+  const senha = String(userData.senha || '').trim() ? hashPassword(String(userData.senha).trim()) : current.rows[0].senha;
 
   const client = await pool.connect();
 
@@ -1125,6 +1171,7 @@ export function createApp() {
       authorizeRpc(req.params.functionName, args, req);
       const actor=req.params.functionName!=='loginUser' ? await authorizeTaskOperation(query,req.params.functionName,args,getBearerUser(req),adminOnly) : null;
       const result = req.params.functionName==='getCurrentUser' ? sanitizeUser(await getUserByEmail(getBearerUser(req).email)) : await fn(...args);
+      if(req.params.functionName==='updateUser' && actor?.id===args[0]) result.token=signToken(result);
       if(req.params.functionName==='getAdminDashboardData') result.currentUser=result.usuarios.find(user=>user.email===actor.email) || sanitizeUser(actor);
       if (['createTask','createEmployeeTask','createAssignedTask','forwardTask','updateTask','updateOwnTask','updateTaskStatus','generateDailyTasks','createDailyTemplate','createEmployeeDailyTemplate'].includes(req.params.functionName)) {
         void pushService.dispatch().catch(() => console.error('Falha ao despachar notificações; a fila será reprocessada.'));

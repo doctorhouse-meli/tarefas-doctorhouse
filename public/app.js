@@ -141,7 +141,8 @@ let currentUser = null;
       const senha = $('#loginPassword').value;
       currentUser = await callServer('loginUser', email, senha);
       authToken = currentUser.token || '';
-      saveSessionLogin(email, senha);
+      saveSessionLogin(email);
+      $('#loginPassword').value = '';
       await enterDashboard();
     } catch (error) {
       errorBox.textContent = error.message || 'Nao foi possivel entrar.';
@@ -171,7 +172,8 @@ let currentUser = null;
   async function initializeAuth() {
     if (typeof pwaRestoreSession === 'function' && await pwaRestoreSession()) return;
     const savedLogin = getSessionLogin();
-    if (!savedLogin || !savedLogin.email || !savedLogin.senha) {
+    if (!savedLogin || !savedLogin.token) {
+      clearSessionLogin();
       showLogin();
       return;
     }
@@ -180,20 +182,18 @@ let currentUser = null;
   }
 
   async function tryAutoLogin(savedLogin) {
-    if (!savedLogin || !savedLogin.email || !savedLogin.senha) return;
-
-    $('#loginEmail').value = savedLogin.email;
-    $('#loginPassword').value = savedLogin.senha;
-
+    if (!savedLogin || !savedLogin.token) return;
+    authToken = savedLogin.token;
     try {
-      currentUser = await callServer('loginUser', savedLogin.email, savedLogin.senha);
-      authToken = currentUser.token || '';
-      if (typeof pwaSaveSession === 'function') pwaSaveSession(authToken);
+      const response = await fetch('/api/pwa/session', { headers: { Authorization: 'Bearer ' + authToken } });
+      if (!response.ok) throw new Error('Sessão expirada.');
+      currentUser = { ...(await response.json()), token: authToken };
       await enterDashboard();
     } catch (error) {
+      authToken = '';
       clearSessionLogin();
       showLogin();
-      showToast('Sessao expirada. Entre novamente.');
+      showToast('Sessão expirada. Entre novamente.');
     }
   }
 
@@ -224,13 +224,14 @@ let currentUser = null;
     if (typeof pwaRefresh === 'function') void pwaRefresh();
   }
 
-  function saveSessionLogin(email, senha) {
+  // Guarda apenas o token assinado da sessão, nunca a senha.
+  function saveSessionLogin(email) {
     if (typeof pwaStandalone === 'function' && pwaStandalone()) {
       clearSessionLogin(); pwaSaveSession(authToken); return;
     }
     const login = {
       email,
-      senha,
+      token: authToken,
       savedAt: new Date().toISOString(),
     };
     const serialized = JSON.stringify(login);
@@ -256,7 +257,7 @@ let currentUser = null;
   }
 
   function setSessionCookie(name, value) {
-    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; SameSite=Lax`;
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; SameSite=Strict${location.protocol === 'https:' ? '; Secure' : ''}`;
   }
 
   function getCookie(name) {
@@ -1277,9 +1278,9 @@ ${hasTaskPermission('excluirTarefas') ? `<button class="deleteTaskBtn row-btn ro
     if (data.id) {
       const updatedUser = await callServer('updateUser', data.id, data);
       if (normalizeEmailClient(data.emailOriginal || currentUser.email) === normalizeEmailClient(currentUser.email)) {
-        const savedLogin = getSessionLogin() || {};
         currentUser = { ...currentUser, ...updatedUser };
-        saveSessionLogin(updatedUser.email, data.senha || savedLogin.senha || $('#loginPassword').value || '');
+        if (updatedUser.token) authToken = updatedUser.token;
+        saveSessionLogin(updatedUser.email);
         $('#userInfo').textContent = `${currentUser.nome} - ${currentUser.perfil} - ${currentUser.workspace}`;
       }
       showToast('Usuario atualizado.');
